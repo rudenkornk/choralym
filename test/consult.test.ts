@@ -86,7 +86,7 @@ test("serialize follow-ups even after a failed reply and isolate one-shot consul
     [...conversations(result!).keys()],
     ["author-1", "editor-2", "critic-3", "critic-4"],
   );
-  assert.match(result!.history[0].consultations![0].error!, /unavailable/);
+  assert.match(result!.history[0]!.consultations![0]!.error!, /unavailable/);
   assert.deepEqual(
     result!.history.map((v) => v.node),
     ["draft"],
@@ -96,7 +96,7 @@ test("serialize follow-ups even after a failed reply and isolate one-shot consul
 test("recover unfinished consultations without interrupting completed sessions", async (t) => {
   const { start, reopen, files } = fixture(
     t,
-    async (_, text, signal, policy, task) => {
+    async (_, _text, signal, _policy, task) => {
       if (!task?.consult) return "Advice";
       await task.consult.send("editor", "First", signal!);
       await task.consult.send("critic", "Next", signal!);
@@ -107,7 +107,7 @@ test("recover unfinished consultations without interrupting completed sessions",
   const run = files.read(saved!.id)!;
   delete run.outcome;
   run.pending = "Interrupted";
-  delete run.history![0].consultations![1].reply;
+  delete run.history![0]!.consultations![1]!.reply;
   files.save(run);
   const restored = new Map<string, string>();
   const stopped: string[] = [];
@@ -131,7 +131,7 @@ test("recover unfinished consultations without interrupting completed sessions",
   assert.equal(restored.get("critic-3"), "critic");
   assert.deepEqual(stopped.sort(), ["author-1", "critic-3"]);
   assert.deepEqual(archived.sort(), stopped);
-  assert.equal(result!.history[0].consultations![1].error, "Interrupted");
+  assert.equal(result!.history[0]!.consultations![1]!.error, "Interrupted");
 });
 
 for (const action of ["cancel", "pause", "shutdown"] as const)
@@ -139,7 +139,7 @@ for (const action of ["cancel", "pause", "shutdown"] as const)
     const started = Promise.withResolvers<void>();
     const { driver, start, files } = fixture(
       t,
-      async (_, text, signal, policy, task) => {
+      async (_, _text, signal, _policy, task) => {
         if (task?.consult) {
           const { send } = task.consult;
           await Promise.all([
@@ -157,6 +157,7 @@ for (const action of ["cancel", "pause", "shutdown"] as const)
     const running = start();
     await started.promise;
     const [active] = driver.list();
+    assert.ok(active);
     if (action === "shutdown") await driver.shutdown();
     else
       await driver.execute({
@@ -169,7 +170,7 @@ for (const action of ["cancel", "pause", "shutdown"] as const)
       result.status,
       { cancel: "cancelled", pause: "paused", shutdown: "interrupted" }[action],
     );
-    assert.deepEqual(files.read(result!.id)?.history?.[0].consultations, [
+    assert.deepEqual(files.read(result!.id)?.history?.[0]?.consultations, [
       {
         agent: "editor",
         message: "First",

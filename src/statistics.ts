@@ -27,20 +27,21 @@ export function summary(used: Counts, limits?: Limits) {
   return `${tokens} weighted tokens · ${time}\n${visits} visits · ${consultations} consultations\n${used.requests} requests · ${used.delegations} delegations`;
 }
 function table(rows: string[][]) {
-  const widths = rows[0].map((_, i) =>
-    Math.max(...rows.map((row) => row[i].length)),
+  const widths = rows[0]!.map((_, i) =>
+    Math.max(...rows.map((row) => row[i]?.length ?? 0)),
   );
   return rows
     .map((row) =>
       row
-        .map((v, i) => (i ? v.padStart(widths[i]) : v.padEnd(widths[i])))
+        .map((v, i) => (i ? v.padStart(widths[i]!) : v.padEnd(widths[i]!)))
         .join("  "),
     )
     .join("\n");
 }
 export function statistics(run: Snapshot) {
   const accounts = Object.entries(run.accounts);
-  if (!accounts.length) return "";
+  const total = run.accounts.workflow;
+  if (!total) return "";
   const models = Object.entries(run.models);
   const agents = accounts.filter(([name]) => name.startsWith("agent:"));
   return [
@@ -49,7 +50,7 @@ export function statistics(run: Snapshot) {
       ["Scope", "Tokens", "Time", "Visits", "Consults"],
       ...accounts.map(([name, a]) => [name, ...values(a.used, a.limits)]),
     ]),
-    `${run.accounts.workflow.used.requests} model requests · ${run.accounts.workflow.used.delegations} delegations`,
+    `${total.used.requests} model requests · ${total.used.delegations} delegations`,
     ...(agents.length
       ? [
           table([

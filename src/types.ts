@@ -46,8 +46,8 @@ const schema = relativePath.refine(
   "Expected .json or .ts",
 );
 function resolveType<T extends z.infer<typeof type>>(spec: {
-  type?: T;
-  schema?: string;
+  type?: T | undefined;
+  schema?: string | undefined;
 }) {
   if (spec.schema && spec.type && !["json", "yaml"].includes(spec.type))
     throw Error("Schemas require json or yaml");
@@ -128,7 +128,7 @@ async function bundle(file: string) {
     ],
   });
   if (!result.success) throw Error(result.logs.join("\n"));
-  return await result.outputs[0].text();
+  return await result.outputs[0]!.text();
 }
 
 async function validator(path: string, source: string): Promise<Check> {
@@ -169,7 +169,9 @@ export async function validators(
         flow.schemas[path] = path.endsWith(".ts")
           ? await bundle(file)
           : readFileSync(file, "utf8");
-      checks.set(path, await validator(path, flow.schemas[path]));
+      const source = flow.schemas[path];
+      if (source === undefined) throw Error(`Missing schema: ${path}`);
+      checks.set(path, await validator(path, source));
     } catch (e) {
       throw Error(`${path}: ${e}`);
     }

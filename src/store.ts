@@ -25,23 +25,23 @@ export type Consultation = {
   error?: string;
 };
 export type Visit = {
-  usage?: Counts;
+  usage?: Counts | undefined;
   consultations?: Consultation[];
-  discussion?: Discussion;
+  discussion?: Discussion | undefined;
   node: string;
-  worktree?: string;
+  worktree?: string | undefined;
   id: string;
   warnings?: string[];
   admission?: string;
-  repair?: { prompt: string; body?: string };
+  repair?: { prompt: string; body?: string | undefined };
   dialogue?: AgentState["dialogue"];
   handoff?: AgentState["handoff"];
   versions?: Record<string, number>;
   sessionID?: string;
-  route?: string;
-  label?: string;
-  output?: string;
-  log?: string;
+  route?: string | undefined;
+  label?: string | undefined;
+  output?: string | undefined;
+  log?: string | undefined;
   error?: string;
 };
 
@@ -51,7 +51,11 @@ export type Run = AgentState & {
   id: string;
   updated: number;
   revision: string;
-  gate?: { message: string; discussion?: Discussion; usage?: Counts };
+  gate?: {
+    message: string;
+    discussion?: Discussion | undefined;
+    usage?: Counts;
+  };
   pending?: string;
   baseline?: { workspace: Baseline; visit: string };
   paused?: boolean;

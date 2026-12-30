@@ -52,10 +52,10 @@ test("charge only new session usage once, with the preceding request's model eve
   const totals = { ...tokens, input: 1600 };
   settle(saved, "s", totals, [row.used], row);
   settle(saved, "s", totals, [row.used], row);
-  saved.cursors.s.model = register(saved, catalog, "openai", "sample");
+  saved.cursors.s!.model = register(saved, catalog, "openai", "sample");
   settle(saved, "s", { ...totals, reasoning: 7 }, [row.used], row);
   assert.equal(row.used.tokens, 3220);
   assert.equal(row.direct, 3220);
-  assert.equal(saved.models["openai/sample-fast"].raw.input, 800);
-  assert.equal(saved.models["openai/sample"].raw.reasoning, 2);
+  assert.equal(saved.models["openai/sample-fast"]!.raw.input, 800);
+  assert.equal(saved.models["openai/sample"]!.raw.reasoning, 2);
 });

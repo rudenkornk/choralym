@@ -141,8 +141,8 @@ type Source = Doc["nodes"][string];
 export type Edge = Contract & {
   to: string;
   destination?: string;
-  label?: string;
-  input?: "text";
+  label?: string | undefined;
+  input?: "text" | undefined;
   continuation?: boolean;
 };
 type Bound<T> = T extends { routes: unknown }
@@ -164,6 +164,7 @@ export function executionTree(n: Node, incoming: string) {
 export function outcome(to: string) {
   if (to === "$success") return "success" as const;
   if (to === "$failure") return "failure" as const;
+  return undefined;
 }
 export function edges(n: Node): Edge[] {
   const declared = Object.values(n.routes);
@@ -193,7 +194,7 @@ function checkMessages(
     const key = `${id}/${present}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const n = nodes[id];
+    const n = nodes[id]!;
     if (!present && n.inputs.includes("$message"))
       fail(id, "Required $message may be unavailable");
     if (
@@ -292,14 +293,17 @@ export function compile(source: string, file = "workflow.yaml") {
   if (yaml.errors.length) throw Error(`${file}: ${yaml.errors.join("\n")}`);
   const parsed = definition.safeParse(yaml.toJS({ maxAliasCount: 0 }));
   if (!parsed.success) {
-    let issue = parsed.error.issues[0];
+    let issue = parsed.error.issues[0]!;
     const path = [...issue.path];
     while (issue.code === "invalid_union" && issue.errors.length) {
       const alternatives = issue.errors.toSorted((a, b) => a.length - b.length);
-      issue = alternatives[0][0] as typeof issue;
+      const nested = alternatives[0]?.[0];
+      if (!nested) break;
+      issue = nested;
       path.push(...issue.path);
     }
-    if (issue.code === "unrecognized_keys") path.push(issue.keys[0]);
+    if (issue.code === "unrecognized_keys" && issue.keys[0])
+      path.push(issue.keys[0]);
     return fail(path, issue.message);
   }
   const { processors, nodes: raw, artifacts: specs, ...doc } = parsed.data;
@@ -356,14 +360,14 @@ export function compile(source: string, file = "workflow.yaml") {
         to: declared,
         through,
         ...rest
-      }: z.infer<typeof partial> & { input?: "text" } = spec ?? {};
+      }: z.infer<typeof partial> & { input?: "text" | undefined } = spec ?? {};
       const target = application?.overrides[route] ?? declared;
       if (!target) invalid(id, `Unbound route: ${route}`);
       const continuation = target === "$continue";
       const destination = continuation ? application!.resume : target;
       let to = destination;
       for (let i = (through?.length ?? 0) - 1; i >= 0; i--) {
-        const inst = through![i],
+        const inst = through![i]!,
           p = processors[inst.use],
           stack = application?.stack ?? [];
         if (!p) invalid(id, `Unknown processor: ${inst.use}`);
@@ -433,7 +437,7 @@ export function compile(source: string, file = "workflow.yaml") {
           );
         if (
           captures(c, key) &&
-          ["file", "directory"].includes(artifacts[key]?.type)
+          ["file", "directory"].includes(artifacts[key]?.type ?? "")
         )
           invalid(id, "Cannot capture a binary response");
         if ("human" in n && artifacts[key]?.storage === "workspace")

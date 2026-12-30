@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { randomUUID } from "node:crypto";
 import type { Workflow, Action } from "./definition.ts";
 import type { Bindings } from "./artifacts.ts";
@@ -24,7 +25,12 @@ export type State = {
   bindings: Bindings;
   worktree?: string;
   worktrees?: Worktrees;
-  handoff?: { id: string; from: Sender; to: Sender; route?: string };
+  handoff?: {
+    id: string;
+    from: Sender;
+    to: Sender;
+    route?: string | undefined;
+  };
   dialogue?: Dialogue;
 };
 export function start(workflow: Workflow): State {
@@ -37,23 +43,23 @@ export function start(workflow: Workflow): State {
 }
 export function current({ workflow, current, outcome }: State) {
   if (outcome) return outcome;
-  return workflow.nodes[current];
+  return lookup(workflow.nodes, current);
 }
 export type Result = {
-  route?: string;
-  message?: string;
-  outputs?: Record<string, unknown>;
+  route?: string | undefined;
+  message?: string | undefined;
+  outputs?: Record<string, unknown> | undefined;
 };
 export function select(node: Action, result: Result) {
   const routes = edges(node);
-  if (result.route === undefined && routes.length === 1) return routes[0];
+  if (result.route === undefined && routes.length === 1) return routes[0]!;
   if (result.route && Object.hasOwn(node.routes, result.route))
-    return node.routes[result.route];
+    return lookup(node.routes, result.route);
   throw Error(`Unexpected route: ${result.route}`);
 }
 function participant(state: State, key: string, visit: number): Sender {
-  const node = state.workflow.nodes[key];
   if (outcome(key)) return { node: key, visit };
+  const node = lookup(state.workflow.nodes, key);
   return {
     node: "processor" in node && node.processor ? node.processor.name : key,
     visit,
@@ -70,8 +76,12 @@ export function move(state: State, edge: Edge, result: Result) {
     state.outcome = { end, message: "" };
     return;
   }
-  const node = state.workflow.nodes[state.current];
-  const from = participant(state, state.current, state.visits[state.current]);
+  const node = lookup(state.workflow.nodes, state.current);
+  const from = participant(
+    state,
+    state.current,
+    lookup(state.visits, state.current),
+  );
   const destination = edge.destination ?? edge.to;
   const sent = sends(node, edge);
   if (!edge.continuation) {
@@ -97,13 +107,13 @@ export function move(state: State, edge: Edge, result: Result) {
   state.visits[edge.to] = (state.visits[edge.to] ?? 0) + 1;
 }
 export function incoming(s: State) {
-  return s.workflow.nodes[s.current].inputs.some(
+  return lookup(s.workflow.nodes, s.current).inputs.some(
     (k) => k === "$message" || k === "$message?",
   )
     ? s.dialogue
     : undefined;
 }
-export type Answer = { choice: string; text?: string };
+export type Answer = { choice: string; text?: string | undefined };
 export function discussionAgent(
   state: State,
   node: Extract<Workflow["nodes"][string], { human: unknown }>,
@@ -119,6 +129,7 @@ export function discussionAgent(
     if (target && "agent" in target) agents.add(target.agent);
   }
   if (agents.size === 1) return agents.values().next().value;
+  return undefined;
 }
 
 export function answer(state: State, response: Answer) {
@@ -126,7 +137,7 @@ export function answer(state: State, response: Answer) {
   if (!("human" in node)) throw Error("Not waiting for a human");
   if (!Object.hasOwn(node.routes, response.choice))
     throw Error("Unknown choice");
-  const edge = node.routes[response.choice];
+  const edge = lookup(node.routes, response.choice);
   if (edge.input ? !response.text?.trim() : response.text !== undefined)
     throw Error("Unexpected or empty text");
   return edge;

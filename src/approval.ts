@@ -26,6 +26,7 @@ export function decision(
   const text = reply.answer[`text_${route.value}`];
   if (typeof text === "string" && text.trim())
     return { choice: route.value, text };
+  return undefined;
 }
 async function pending(ctx: Context, gate: Gate) {
   const directory = gate.worktree && gate.worktrees[gate.worktree];

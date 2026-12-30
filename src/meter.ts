@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import type { Run } from "./store.ts";
 import {
   account,
@@ -20,10 +21,10 @@ export function meter(
   now = () => Math.floor(performance.now()),
 ) {
   const data = (run.usage ??= usage());
-  const node = run.workflow.nodes[run.current];
+  const node = lookup(run.workflow.nodes, run.current);
   const owner = "agent" in node ? node.agent : undefined;
   const agent = (name: string) =>
-    account(data, `agent:${name}`, run.workflow.agents[name].budget);
+    account(data, `agent:${name}`, lookup(run.workflow.agents, name).budget);
   const key = node.processor
     ? `processor:${node.processor.name}`
     : `node:${run.current}`;
@@ -34,7 +35,7 @@ export function meter(
     agent(owner);
     names.push(`agent:${owner}`);
   }
-  const scopes = names.map((name) => data.accounts[name]);
+  const scopes = names.map((name) => lookup(data.accounts, name));
   function relevant(consultant?: string) {
     if (!consultant) return names;
     agent(consultant);
@@ -159,7 +160,7 @@ export function meter(
         let left = Infinity,
           pressure = 0;
         for (const name of keys) {
-          const { used, limits } = data.accounts[name];
+          const { used, limits } = lookup(data.accounts, name);
           const cap = limits[metric];
           if (!cap || (consultant && metric === "consultations")) continue;
           pressure = Math.max(pressure, used[metric] / cap);
@@ -184,7 +185,7 @@ export function meter(
     },
     async request(
       id: string,
-      model: Model,
+      model: Pick<Model, "providerID" | "id">,
       consultant: string | undefined,
       read: Read,
       catalog: () => Promise<Parameters<typeof register>[1]>,
@@ -200,7 +201,7 @@ export function meter(
       cursor.model = key;
       cursor.agent = consultant;
       charge(rows(consultant), "requests");
-      data.models[key].requests++;
+      lookup(data.models, key).requests++;
       save();
     },
     async finish(read: Read) {

@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { randomUUID } from "node:crypto";
 import { render } from "./context.ts";
 import { destinations, contract, sends, executionTree } from "./graph.ts";
@@ -28,7 +29,7 @@ import { extend, gate } from "./budget.ts";
 
 type Command =
   | { action: "extend"; id: string; revision: string; amount: number | null }
-  | { action: "start"; workflow: Workflow; drivers?: Drivers }
+  | { action: "start"; workflow: Workflow; drivers?: Drivers | undefined }
   | {
       action: "resume" | "retry" | "pause" | "cancel" | "cleanup";
       id: string;
@@ -90,7 +91,7 @@ export function runner(
         if (call.sessionID) roles.set(call.sessionID, call.agent);
       if (visit.discussion)
         roles.set(visit.discussion.sessionID, visit.discussion.agent);
-      const node = run.workflow.nodes[visit.node];
+      const node = lookup(run.workflow.nodes, visit.node);
       if (visit.sessionID && "agent" in node)
         roles.set(visit.sessionID, node.agent);
     }
@@ -98,7 +99,7 @@ export function runner(
       roles.set(run.gate.discussion.sessionID, run.gate.discussion.agent);
     for (const [id, name] of roles)
       target.restore(id, {
-        ...run.workflow.agents[name],
+        ...lookup(run.workflow.agents, name),
         scope: run.workflow.scope,
       });
   }
@@ -191,6 +192,7 @@ export function runner(
   function status(id: string) {
     const run = files.read(id);
     if (run) return snapshot(run);
+    return undefined;
   }
 
   function list() {
@@ -203,6 +205,7 @@ export function runner(
     const gate = status(id);
     if (gate?.status === "waiting" && gate.discussion?.sessionID === sessionID)
       return gate;
+    return undefined;
   }
 
   async function drive(
@@ -274,9 +277,9 @@ export function runner(
           if (agent && run.gate) {
             const target = await participants(directory);
             const pool = sessionPool(run);
-            const role = run.workflow.agents[agent];
+            const role = lookup(run.workflow.agents, agent);
             const last = run.history?.findLast((v) => {
-              const origin = run.workflow.nodes[v.node];
+              const origin = lookup(run.workflow.nodes, v.node);
               return (
                 v.worktree === run.worktree &&
                 v.sessionID &&
@@ -411,7 +414,7 @@ export function runner(
           );
         signal.throwIfAborted();
         if (driver && state && key !== "$root" && node.workspace === "write") {
-          const revision = await driver.publish(key, state.trees[key]);
+          const revision = await driver.publish(key, lookup(state.trees, key));
           signal.throwIfAborted();
           const previous = bindings[key];
           if (!isDeepStrictEqual(previous?.revision, revision))
@@ -567,7 +570,7 @@ export function runner(
             for (const call of visit.consultations ?? []) {
               if (!call.sessionID || call.reply || call.error) continue;
               await target.interrupt(call.sessionID);
-              if (!run.workflow.agents[call.agent].persistent)
+              if (!lookup(run.workflow.agents, call.agent).persistent)
                 await target.archive(call.sessionID);
               call.error = run.pending;
             }
@@ -575,7 +578,7 @@ export function runner(
             if (
               "agent" in node &&
               !resume &&
-              !run.workflow.agents[node.agent].persistent
+              !lookup(run.workflow.agents, node.agent).persistent
             )
               await target.archive(visit.sessionID);
           }
@@ -596,7 +599,7 @@ export function runner(
       if (command.action === "answer") {
         if (!run.gate) throw Error("No pending decision");
         const node = run.current;
-        const task = run.workflow.nodes[node];
+        const task = lookup(run.workflow.nodes, node);
         const edge = answer(run, command.answer);
         const id = randomUUID();
         const outputs = contract(task, edge);

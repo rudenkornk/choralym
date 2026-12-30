@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { z } from "zod";
 import type { Account, Metric } from "./usage.ts";
 import type { Run } from "./store.ts";
@@ -23,7 +24,7 @@ export function extend(run: Run, amount: number | null) {
   const block = run.block;
   if (!block) throw Error("No exhausted budget");
   const { scope, metric } = block;
-  const limits = run.usage!.accounts[scope].limits;
+  const limits = lookup(run.usage!.accounts, scope).limits;
   if (amount === null) delete limits[metric];
   else
     limits[metric] = positive.parse(limits[metric]! + positive.parse(amount));
@@ -36,13 +37,14 @@ export function exhausted(
   metrics: Metric[],
 ): Block | undefined {
   for (const scope of scopes) {
-    const { used, limits } = accounts[scope];
+    const { used, limits } = lookup(accounts, scope);
     for (const metric of metrics) {
       const limit = limits[metric];
       if (limit !== undefined && used[metric] >= limit)
         return { scope, metric };
     }
   }
+  return undefined;
 }
 
 export function gate(run: Run, signal: AbortSignal, save: () => void) {

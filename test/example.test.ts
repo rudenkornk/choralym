@@ -105,7 +105,7 @@ test("save the exact revised note despite a client restart", async (t) => {
     answer: { choice: "save" },
   });
   assert.ok(result?.status === "success");
-  assert.equal(readFileSync(result.published.note, "utf8"), revision.message);
+  assert.equal(readFileSync(result.published.note!, "utf8"), revision.message);
 });
 
 test("resolve pending decisions by session across runs, pauses and restarts", async (t) => {
@@ -161,7 +161,7 @@ test("resolve pending decisions by session across runs, pauses and restarts", as
 test("route script, reviewer and human corrections back to the same writer", async (t) => {
   const base = mkdtempSync(join(tmpdir(), "headline-"));
   t.after(() => rmSync(base, { recursive: true }));
-  const expected = [
+  const expected: [string, string, string, string][] = [
     ["writer", "Trains arrive", "ready", "a".repeat(81)],
     ["writer", "one nonempty line", "ready", "A headline"],
     ["reader", "A headline", "revise", "Mention trains"],
@@ -261,7 +261,7 @@ test("route script, reviewer and human corrections back to the same writer", asy
   });
   assert.ok(approved?.status === "success");
   assert.equal(
-    readFileSync(approved.published.headline, "utf8"),
+    readFileSync(approved.published.headline!, "utf8"),
     "New trains arrive",
   );
   assert.deepEqual(
@@ -341,9 +341,9 @@ processors:
     workflow: loadWorkflow(new Map([["local:test", dir]]), "test"),
   });
   assert.ok(result?.status === "success", JSON.stringify(result));
-  assert.equal(readFileSync(result.published.text, "utf8"), "Done");
+  assert.equal(readFileSync(result.published.text!, "utf8"), "Done");
   assert.equal(result.history.length, 3);
-  assert.equal(result.history[0].warnings?.length, 1);
+  assert.equal(result.history[0]?.warnings?.length, 1);
 });
 
 test("nested processors preserve the pipeline, response bindings and logical origin", async (t) => {
@@ -416,5 +416,5 @@ nodes:
   );
   const delivered = result.history.at(-1)?.dialogue;
   assert.equal(delivered?.sender.node, "producer");
-  assert.equal(delivered?.transformedBy?.[0].node, "transform");
+  assert.equal(delivered?.transformedBy?.[0]?.node, "transform");
 });

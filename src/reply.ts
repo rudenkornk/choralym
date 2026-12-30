@@ -6,7 +6,11 @@ type Messages = Awaited<ReturnType<Plugin.Context["session"]["context"]>>;
 type Marker =
   | { type: "user"; id: string }
   | { type: "delegated"; id: unknown; callID: string }
-  | { type: "synthetic"; id?: string; metadata?: Record<string, unknown> }
+  | {
+      type: "synthetic";
+      id?: string;
+      metadata?: Record<string, unknown> | undefined;
+    }
   | { type: "boundary" };
 
 export function trackTurn(
@@ -141,7 +145,7 @@ function workflowReply(
     pending.set(id, { callID, reports: (pending.get(id)?.reports ?? 0) + 1 });
   }
   for (let i = start + 1; i < messages.length; i++) {
-    const message = messages[i];
+    const message = messages[i]!;
     if (message.type === "boundary" && !pending.size)
       throw new Error(
         `Workflow reply was compacted before it could be read: ${promptID}`,
@@ -172,7 +176,7 @@ function workflowReply(
         `Workflow turn ${message.outcome}: ${message.error?.message ?? promptID}`,
       );
     if (!pending.size) {
-      const reply = messages[i - 1];
+      const reply = messages[i - 1]!;
       if (reply.type !== "assistant" || reply.finish !== "stop")
         throw new Error(`Unexpected response for ${promptID}`);
       return { reply };

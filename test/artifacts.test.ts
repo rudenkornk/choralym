@@ -25,21 +25,21 @@ test("seal managed trees, restore writable output copies and detect tampering", 
   const artifacts = { bundle: artifact("bundle", "directory") };
   const repo = repository(root, join(root, "state"), artifacts, async () => {});
   const initial = repo.prepare({}, "1", "writer", [], ["bundle"]);
-  const bundle = initial.outputs.bundle.path!;
+  const bundle = initial.outputs.bundle!.path!;
   mkdirSync(bundle);
   writeFileSync(join(bundle, "run"), "original");
   chmodSync(join(bundle, "run"), 0o775);
   const bindings = await initial.publish({ outputs: ["bundle"] }, {}, "");
-  const published = bindings.bundle.path!;
+  const published = bindings.bundle!.path!;
   const reader = repo.prepare(bindings, "2", "reader", ["bundle"], []);
-  const copy = reader.inputs.bundle.path!;
+  const copy = reader.inputs.bundle!.path!;
   for (const path of [copy, published]) {
     assert.equal(statSync(path).mode & 0o222, 0);
     assert.equal(statSync(join(path, "run")).mode & 0o777, 0o555);
   }
   const writer = repo.prepare(bindings, "3", "writer", ["bundle"], ["bundle"]);
   assert.equal(
-    statSync(join(writer.outputs.bundle.path!, "run")).mode & 0o777,
+    statSync(join(writer.outputs.bundle!.path!, "run")).mode & 0o777,
     0o775,
   );
   assert.deepEqual(
@@ -99,7 +99,7 @@ test("publish validated versions through a stable working directory and pin sche
     ["plan"],
     contract.outputs,
   );
-  const path = first.inputs.plan.path!;
+  const path = first.inputs.plan!.path!;
   assert.equal(path, join(first.link, "planning/current.json"));
   writeFileSync(path, '["oops"]');
   await assert.rejects(
@@ -109,7 +109,7 @@ test("publish validated versions through a stable working directory and pin sche
   writeFileSync(path, "[2]");
   const next = await first.publish(contract, { count: 1 }, "");
   writeFileSync(path, "[]");
-  assert.equal(readFileSync(initial.plan.path!, "utf8"), "[1]");
+  assert.equal(readFileSync(initial.plan!.path!, "utf8"), "[1]");
   const second = store.prepare(
     next,
     "2",
@@ -117,8 +117,8 @@ test("publish validated versions through a stable working directory and pin sche
     ["plan", "count"],
     contract.outputs,
   );
-  assert.equal(second.inputs.count.value, 1);
-  assert.equal(second.inputs.plan.path, path);
+  assert.equal(second.inputs.count!.value, 1);
+  assert.equal(second.inputs.plan!.path, path);
   assert.equal(readFileSync(path, "utf8"), "[2]");
   assert.deepEqual(await second.publish(contract, { count: 1 }, ""), next);
   symlinkSync(root, join(root, "outside"));

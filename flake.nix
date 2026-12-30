@@ -44,7 +44,7 @@
             WORKFLOW_PLUGIN = choralym;
           }
           ''
-            node --test ${./test/integration}/test.mjs
+            node --test ${./test/integration}/test.ts
             touch "$out"
           '';
       app = name: runtimeInputs: text: {
@@ -74,7 +74,7 @@
         '';
         integration = app "integration" (integrationTools ++ [ pkgs.util-linux ]) ''
           ${linkModules}
-          exec unshare -Urn node --test "$@" test/integration/test.mjs
+          exec unshare -Urn node --test "$@" test/integration/test.ts
         '';
       };
       devShells.${system}.default = pkgs.mkShell {

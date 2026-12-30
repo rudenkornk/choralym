@@ -59,7 +59,7 @@ test("direct edits stay in the selected checkout and this visit's declared outpu
   for (const path of [
     "source",
     "docs/other",
-    area.outputs.plan.path!,
+    area.outputs.plan!.path!,
     join(canonical, "plan.json"),
     join(area.link, "data/file"),
   ]) {
@@ -73,7 +73,7 @@ test("direct edits stay in the selected checkout and this visit's declared outpu
     "../outside",
     join(state, "checkpoint.json"),
     join(checkout, "file"),
-    other.outputs.plan.path!,
+    other.outputs.plan!.path!,
     join(area.link, "plan.json.old"),
     join(canonical, "data2/file"),
   ]) {
@@ -81,7 +81,7 @@ test("direct edits stay in the selected checkout and this visit's declared outpu
   }
   const read = editPolicy(root, "read", state, [], area, guard.canEdit);
   assert.equal(read("source"), false);
-  assert.equal(read(area.outputs.plan.path!), true);
+  assert.equal(read(area.outputs.plan!.path!), true);
   const nested = editPolicy(
     checkout,
     "write",
@@ -134,7 +134,7 @@ for (const [command, file] of [
   ["touch docs/note", "docs"],
   ["touch pending; exit 1", "pending"],
   ["ln -s docs/spec pending", "pending"],
-]) {
+] as const) {
   test(`detect protected workspace changes: ${command}`, async (t) => {
     const { start } = fixture(t);
     const result = await start({ job: { run: ["sh", "-ec", command] } });
@@ -259,6 +259,7 @@ test(
     const task = start({ job: { run: ["sh", "-c", "exec sleep 30"] } });
     await new Promise((resolve) => setImmediate(resolve));
     const [running] = first.list();
+    assert.ok(running);
     const paused = await first.execute({
       action: "pause",
       id: running.id,

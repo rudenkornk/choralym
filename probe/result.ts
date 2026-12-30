@@ -2,7 +2,8 @@ function readResult(text: string): unknown {
   const blocks = [
     ...text.matchAll(/^```json[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm),
   ];
-  if (blocks.length !== 1) throw new Error("Expected exactly one JSON result");
+  if (blocks.length !== 1 || blocks[0]?.[1] === undefined)
+    throw new Error("Expected exactly one JSON result");
   return JSON.parse(blocks[0][1]);
 }
 
