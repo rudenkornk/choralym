@@ -1,6 +1,6 @@
 # Choralym
 
-Run a sequence of scripts, agent assignments and human decisions from the OpenCode terminal.
+Choralym is an OpenCode plugin for running scripts, agent assignments and human decisions in sequence.
 Define the steps and their possible outcomes in `workflow.yaml`.
 The server saves progress so you can close the terminal, come back to a decision or recover an interrupted step.
 
@@ -32,16 +32,51 @@ The server saves progress so you can close the terminal, come back to a decision
 
 ### Installation
 
-Use Linux, OpenCode 2.4.1, Node.js 24 or newer and npm.
-Run `npm ci --ignore-scripts` in the directory containing this README.
-Add the plugin to `~/.config/opencode/opencode.jsonc`, replacing the package path with the absolute path to this directory.
+The flake targets `x86_64-linux` and tests the plugin with OpenCode 2.4.1.
+To try a local checkout, run `nix build` in the repository root.
+Add the absolute path of the resulting plugin directory to `~/.config/opencode/opencode.jsonc`:
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/absolute/path/to/choralym"],
+  "plugins": ["/absolute/path/to/choralym/result"],
 }
 ```
+
+Open OpenCode in your project and run `/choralym list` to check that the command is available.
+The [first workflow](#your-first-workflow) works without global settings.
+
+#### Install with Home Manager
+
+The flake exports the same plugin directory as `packages.x86_64-linux.default` and `packages.x86_64-linux.choralym`.
+It contains the server and TUI entry points, the Git driver and runtime dependencies.
+Add this input to your flake:
+
+```nix
+inputs.choralym.url = "github:rudenkornk/choralym";
+```
+
+For an unpublished local checkout, use `path:/absolute/path/to/choralym` as the input URL instead.
+Pass `inputs` to your Home Manager module, for example through `extraSpecialArgs`, and add:
+
+```nix
+{ inputs, pkgs, ... }:
+{
+  xdg.configFile."opencode/choralym.path".text =
+    "${inputs.choralym.packages.${pkgs.stdenv.hostPlatform.system}.default}";
+}
+```
+
+Reference the generated file from `opencode.jsonc` so Home Manager updates the store path when you change the pinned revision:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["{file:./choralym.path}"],
+}
+```
+
+#### Global settings
 
 Put global settings in `$XDG_CONFIG_HOME/opencode/choralym.yaml`, normally `~/.config/opencode/choralym.yaml`.
 The file and each of its four maps are optional.
@@ -451,7 +486,7 @@ To handle an expected rejection in the graph, return a valid result choosing tha
 | New run                     | Repeat definition checks, initialize artifacts and validate required and present optional external inputs.                             |
 | Execution                   | Resolve actual template values, create sessions, check model availability and permissions, run commands and validate selected results. |
 
-From the plugin source directory, export the editor schema with `npm run --silent schema > workflow.schema.json`.
+From the repository root, export the editor schema with `nix develop -c npm run --silent schema > workflow.schema.json`.
 Use `/choralym validate <name>` for checks that require the complete definition.
 Validation does not run scripts, start model turns or guarantee that workspace files exist.
 
@@ -1379,6 +1414,23 @@ For a complete example with a deny-by-default preset, see the reader and writer 
 
 ## Development
 
+Run `nix develop` in the checkout, or run `direnv allow` once to load the shell through [`.envrc`](.envrc).
+The shell links `node_modules` to the dependencies that Nix builds from `package-lock.json`. The link points to a read-only directory.
+To update dependencies, unlink the generated symlink, run `npm install --package-lock-only --ignore-scripts` with the desired package arguments inside the shell, then re-enter it.
+
+| Command                       | Purpose                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `nix run .#format`            | Format tracked source, scripts, examples and configuration.                                                  |
+| `nix run .#format -- --check` | Check formatting without editing files.                                                                      |
+| `nix run .#lint`              | Run TypeScript, type-aware ESLint, language linters, spelling checks and secret scans. Use a full Git clone. |
+| `nix run .#test`              | Run offline tests against the checkout.                                                                      |
+| `nix run .#integration`       | Exercise the checkout in an isolated OpenCode terminal.                                                      |
+| `nix build`                   | Build the runtime plugin and run its offline tests.                                                          |
+| `nix flake check`             | Validate the flake and run both suites against the Nix build.                                                |
+
+[GitHub Actions](.github/workflows/ci.yml) runs `format`, `lint` and `test` independently on pull requests and pushes to `main`.
+The `test` job runs `nix flake check`. None of the three jobs requires model credentials.
+
 ### Source map
 
 | Responsibility                          | Files                                                                                                              |
@@ -1397,9 +1449,9 @@ For a complete example with a deny-by-default preset, see the reader and writer 
 
 ### Tests
 
-With Git and Node.js installed, run `npm ci --ignore-scripts` and `npm test` here for offline tests.
-Run `npm run test:integration` on Linux with OpenCode, tmux, iproute2 and unprivileged user namespaces.
-Set `OPENCODE_BIN` to select the executable.
+Pass Node test options after `--`, for example `nix run .#test -- --test-name-pattern worktree`.
+The local integration command requires unprivileged user and network namespaces. The flake check uses the Nix sandbox instead.
+Set `OPENCODE_BIN` to test a specific OpenCode executable locally.
 The suite uses an isolated home, a loopback-only network and a scripted provider in a disposable plugin copy.
 It checks production provider restrictions separately without credentials.
 
