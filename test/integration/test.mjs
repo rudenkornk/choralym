@@ -331,10 +331,7 @@ for (const fixture of [
     copyFileSync(join(plugin, "package.json"), join(copy, "package.json"));
     const production = ["stock", "auth"].includes(scenario);
     for (const f of readdirSync(join(plugin, "src")))
-      if (
-        (production || f !== "provider.ts") &&
-        /\.tsx?$|^git\.mjs$/.test(f)
-      )
+      if ((production || f !== "provider.ts") && /\.tsx?$|^git\.mjs$/.test(f))
         copyFileSync(join(plugin, "src", f), join(copy, "src", f));
     symlinkSync(join(plugin, "node_modules"), join(copy, "node_modules"));
     if (!production)

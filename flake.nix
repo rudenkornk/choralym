@@ -26,6 +26,17 @@
         tmux
         opencode
       ];
+      formatTools = with pkgs; [
+        gitMinimal
+        findutils
+        nixfmt
+        prettier
+        shfmt
+        (mdformat.withPlugins (ps: [
+          ps.mdformat-frontmatter
+          ps.mdformat-gfm
+        ]))
+      ];
       integration =
         pkgs.runCommand "choralym-integration"
           {
@@ -56,6 +67,7 @@
       };
       checks.${system} = { inherit choralym integration; };
       apps.${system} = {
+        format = app "format" formatTools (builtins.readFile ./nix/format.sh);
         test = app "test" [ pkgs.nodejs pkgs.gitMinimal ] ''
           ${linkModules}
           exec node --test "$@" test/*.test.ts
@@ -66,7 +78,7 @@
         '';
       };
       devShells.${system}.default = pkgs.mkShell {
-        packages = integrationTools ++ [ pkgs.util-linux ];
+        packages = integrationTools ++ formatTools ++ [ pkgs.util-linux ];
         shellHook = linkModules;
       };
     };
