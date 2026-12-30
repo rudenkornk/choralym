@@ -39,13 +39,6 @@ void test("restore a private session on chat and pin the inherited model includi
     tool,
     permission: { async hook() {} },
     storage: { async get() {} },
-    integration: {
-      connection: {
-        async active() {
-          return { type: "credential", method: "oauth" };
-        },
-      },
-    },
     session: {
       hook: hooks.set.bind(hooks),
       async get({ sessionID }: { sessionID: string }) {
@@ -73,7 +66,7 @@ void test("restore a private session on chat and pin the inherited model includi
     agent: "echo",
     model: { ...role.model, variant: "default" },
     kind: "primary",
-    baseURL: "https://chatgpt.com/backend-api/codex",
+    baseURL: "https://api.openai.com/v1",
   };
   await request(input);
   await assert.rejects(
@@ -81,7 +74,7 @@ void test("restore a private session on chat and pin the inherited model includi
     /Unexpected/,
   );
   await assert.rejects(
-    request({ ...input, baseURL: "https://api.openai.com/v1" }),
+    request({ ...input, model: { ...input.model, providerID: "other" } }),
     /Unexpected/,
   );
   await assert.rejects(
@@ -477,7 +470,7 @@ void test("delegation is scoped to the node and requires the matching child repo
     },
     helpers: {
       explore: {
-        model: { providerID: "openai", id: "fast", variant: "low" },
+        model: { providerID: "openrouter", id: "vendor/fast", variant: "low" },
         policy: [
           { action: "read", resource: "private", effect: "deny" },
           { action: "edit", resource: "*", effect: "allow" },
@@ -570,7 +563,7 @@ void test("delegation is scoped to the node and requires the matching child repo
         assert.deepEqual(await call("explore", "child"), {
           agent: internal,
           sessionID: "child",
-          model: "openai/fast#low",
+          model: "openrouter/vendor/fast#low",
         });
         const subagent = {
           description:

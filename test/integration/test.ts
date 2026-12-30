@@ -11,7 +11,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
-  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -228,8 +227,8 @@ function respond(scenario: string, stage: string, messages: Message[]) {
 for (const fixture of [
   "worktrees",
   "worktree-discussion",
-  "stock",
-  "auth",
+  "missing-model",
+  "missing-variant",
   "restart",
   "steer",
   "helper",
@@ -365,27 +364,14 @@ for (const fixture of [
         }),
       );
     mkdirSync(join(wf, "agents"), { recursive: true });
-    const copy = join(dir, "plugin");
-    mkdirSync(join(copy, "src"), { recursive: true });
-    copyFileSync(join(plugin, "package.json"), join(copy, "package.json"));
-    const production = ["stock", "auth"].includes(scenario);
-    for (const f of readdirSync(join(plugin, "src")))
-      if ((production || f !== "provider.ts") && /\.tsx?$|^git\.mjs$/.test(f))
-        copyFileSync(join(plugin, "src", f), join(copy, "src", f));
-    symlinkSync(join(plugin, "node_modules"), join(copy, "node_modules"));
-    if (!production)
-      writeFileSync(
-        join(copy, "src/provider.ts"),
-        `export const provider='fixture',endpoint=${JSON.stringify(endpoint)};export async function requireSubscription(){}`,
-      );
-    writeFileSync(join(cfg, "choralym.path"), copy);
+    writeFileSync(join(cfg, "choralym.path"), plugin);
     if (isolated)
       writeFileSync(
         join(cfg, "choralym.yaml"),
         `worktree_drivers:
   external:
     directories: ["~/project/**"]
-    command: [node, ${JSON.stringify(join(copy, "src/git.mjs"))}]
+    command: [node, ${JSON.stringify(join(plugin, "src/git.mjs"))}]
     instructions: Use the configured driver.
 `,
       );
@@ -406,10 +392,16 @@ for (const fixture of [
         compaction: { background: false, keep: { tokens: 300 } },
       }),
     );
+    const model =
+      scenario === "missing-model"
+        ? "fixture/missing"
+        : scenario === "missing-variant"
+          ? "fixture/scripted#missing"
+          : "fixture/scripted";
     for (const id of ["developer", "designer", "helper"])
       writeFileSync(
         join(wf, "agents", id + ".md"),
-        `---\nmode: all\nmodel: ${scenario === "auth" ? "openai/gpt-6-luna" : "fixture/scripted"}\ndescription: Test ${id}\n---\nYou are ${id}.`,
+        `---\nmode: all\nmodel: ${model}\ndescription: Test ${id}\n---\nYou are ${id}.`,
       );
     if (scenario === "consult")
       writeFileSync(
@@ -654,12 +646,9 @@ for (const fixture of [
       await screen("local:another", false);
       tm("send-keys", "Enter");
     }
-    if (production) {
-      await screen(
-        scenario === "stock"
-          ? "requires an OpenAI model"
-          : "require Sign in with ChatGPT",
-      );
+    if (scenario === "missing-model" || scenario === "missing-variant") {
+      const error = await screen("Unavailable workflow model:");
+      assert.ok(error.replace(/\s/g, "").includes(model));
       assert.equal(events.length, 0);
       return;
     }

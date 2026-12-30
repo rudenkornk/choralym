@@ -1,6 +1,5 @@
 import { lookup } from "./lookup.ts";
-import { provider } from "./provider.ts";
-import { agentID, isPrivate, type Scope } from "./roles.ts";
+import { agentID, isPrivate, modelSelector, type Scope } from "./roles.ts";
 import type { Role } from "./sessions.ts";
 
 export function publicName(scope: Scope, id: string) {
@@ -43,14 +42,11 @@ export function delegate(
   if (!Object.hasOwn(scope.helpers, name) || !permits(name))
     throw new Error(`Workflow denied helper: ${name}`);
   const { model } = lookup(scope.helpers, name);
-  if (model && model.providerID !== provider)
-    throw new Error(`Workflow helper ${name} requires an OpenAI model`);
   const result: Record<string, unknown> = {
     ...input,
     agent: agentID(scope, name),
   };
-  if (model)
-    result.model = `${model.providerID}/${model.id}${model.variant ? `#${model.variant}` : ""}`;
+  if (model) result.model = modelSelector(model);
   else delete result.model;
   return result;
 }

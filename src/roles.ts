@@ -1,4 +1,3 @@
-import { provider } from "./provider.ts";
 import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -54,6 +53,10 @@ const model = z.union([
     })),
 ]);
 export type Model = { providerID: string; id: string; variant?: string };
+
+export function modelSelector({ providerID, id, variant }: Model) {
+  return `${providerID}/${id}${variant ? `#${variant}` : ""}`;
+}
 
 const frontmatter = z.strictObject({
   name: agentName.optional(),
@@ -202,22 +205,14 @@ export function resolveRoles(
       continue;
     }
     const config = configFor(id);
-    const profile = config.model_profile
-      ? profiles[config.model_profile]
-      : undefined;
-    if (
-      config.model_profile &&
-      (!Object.hasOwn(profiles, config.model_profile) ||
-        profile?.providerID !== provider)
-    )
-      throw new Error(
-        `Unknown or unsupported model profile: ${config.model_profile}`,
-      );
+    const profile = config.model_profile;
+    if (profile && !Object.hasOwn(profiles, profile))
+      throw new Error(`Unknown model profile: ${profile}`);
     const rules = [
       ...(local?.permissions ?? []),
       ...policy(config.permissions),
     ];
-    const selected = profile ?? agent.model;
+    const selected = profile ? profiles[profile] : agent.model;
     if (agent.mode !== "primary" && !agent.hidden) {
       scope.helpers[id] = {
         model: selected,
@@ -229,8 +224,7 @@ export function resolveRoles(
     if (!participants.has(id)) continue;
     if (agent.mode === "subagent")
       throw new Error(`${id} can only run as a subagent`);
-    if (selected?.providerID !== provider)
-      throw new Error(`${id} requires an OpenAI model or profile`);
+    if (!selected) throw new Error(`${id} requires a model or profile`);
     agents[id] = {
       name: id,
       description: agent.description,

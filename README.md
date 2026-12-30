@@ -99,13 +99,13 @@ Add [worktree drivers](#worktree-drivers) to the same file for repositories othe
 Validation and new runs read the file again. Resuming a run uses its saved settings.
 The [headline example](examples/.opencode/choralym/workflows/headline/workflow.yaml) uses `light` and `balanced`.
 
-| Feature                                                  | Additional requirements                                                                        |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Human dialogs without an agent                           | None.                                                                                          |
-| Scripts                                                  | The executable and its dependencies on the server.                                             |
-| Named worktrees                                          | A committed base and Git with Node.js 24+ or a configured external driver.                     |
-| Agent assignments, consultations and discussion sessions | **Sign in with ChatGPT** in OpenCode and select an available [OpenAI model](#model-selection). |
-| TypeScript artifact schemas                              | OpenCode's Bun runtime and the plugin's Zod dependency.                                        |
+| Feature                                                  | Additional requirements                                                    |
+| -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Human dialogs without an agent                           | None.                                                                      |
+| Scripts                                                  | The executable and its dependencies on the server.                         |
+| Named worktrees                                          | A committed base and Git with Node.js 24+ or a configured external driver. |
+| Agent assignments, consultations and discussion sessions | Select an [enabled model](#model-selection) from OpenCode's catalog.       |
+| TypeScript artifact schemas                              | OpenCode's Bun runtime and the plugin's Zod dependency.                    |
 
 Only validate or run trusted definitions.
 Validation can execute TypeScript schemas, and scripts run with the server user's access.
@@ -422,7 +422,7 @@ Counts are positive integers. Omit other limits to collect statistics without se
   Agent totals can overlap, so use the workflow row for the total.
 
 The plugin estimates weights from OpenCode's local model catalog, including context tiers.
-When ChatGPT provides no rates, it looks up the matching OpenRouter catalog entry locally.
+When the selected provider lists no rates, the plugin looks up the matching OpenRouter catalog entry locally.
 If a `-fast` model lacks its own rates, it uses twice the base rates.
 If neither lookup succeeds, it uses weights of 1 for input and cache writes, 0.05 for cache reads and 5 for output and reasoning, before the speed adjustment.
 Rates are saved on first use per model and run. These estimates do not measure your remaining subscription allowance.
@@ -855,8 +855,9 @@ Fast models have their own catalog IDs.
 An explicit `model_profile` wins over the agent's model. An unknown profile is an error.
 Graph agents, discussion agents and consultants need a model or profile. A delegated helper can inherit the parent's model.
 
-Workflow agent sessions require provider `openai`, an active ChatGPT OAuth connection and the ChatGPT Codex endpoint.
-Session creation checks the enabled model and requested variant.
+Agents and helpers in the same workflow can use different providers.
+OpenCode handles authentication and routing for each provider. Usage may incur charges under your provider's plan.
+When creating a session, Choralym checks that OpenCode has enabled the selected model and lists the requested variant.
 Even an initial discussion needs a valid session, though opening it sends no prompt.
 
 ### Assignment and response
@@ -1403,7 +1404,7 @@ For a complete example with a deny-by-default preset, see the reader and writer 
 | A run disappeared after changing directories | Return to the original canonical working directory and check `XDG_STATE_HOME`.                                                 |
 | `Workflow ... is already running`            | Open the executing run and pause it there before starting or resuming another.                                                 |
 | A decision disappeared or a reply was stale  | Open the owning run and use `/choralym resume` to show the current checkpoint's form.                                          |
-| Validation succeeds but launch fails         | Check external inputs, model availability, ChatGPT sign-in and server-side executable paths.                                   |
+| Validation succeeds but launch fails         | Check external inputs, model availability, provider credentials and server-side executable paths.                              |
 | `Artifact ... may be unavailable`            | Check every branch and first loop pass. Make the input optional, supply `initial` or produce it on every required path.        |
 | `Missing workflow value`                     | Check optional inputs, missing senders at launch and unbound dynamic paths. Read optional data from the manifest.              |
 | An output is missing or invalid              | Check the route, path, type, schema and response capture. Inspect `/choralym history` for repair warnings.                     |
@@ -1442,7 +1443,7 @@ The `test` job runs `nix flake check`. None of the three jobs requires model cre
 | Worktree lifecycle and Git driver       | [worktrees.ts](src/worktrees.ts), [git.mjs](src/git.mjs)                                                           |
 | Assignments and conversations           | [agent.ts](src/agent.ts), [sessions.ts](src/sessions.ts), [reply.ts](src/reply.ts)                                 |
 | Consultation and delegation             | [consult.ts](src/consult.ts), [delegation.ts](src/delegation.ts)                                                   |
-| Role and model resolution               | [roles.ts](src/roles.ts), [registry.ts](src/registry.ts), [provider.ts](src/provider.ts)                           |
+| Role and model resolution               | [roles.ts](src/roles.ts), [registry.ts](src/registry.ts)                                                           |
 | Permissions and instructions            | [permissions.ts](src/permissions.ts), [instructions.ts](src/instructions.ts)                                       |
 | Server and protocol                     | [index.ts](src/index.ts), [rpc.ts](src/rpc.ts)                                                                     |
 | Terminal                                | [tui.ts](src/tui.ts), [view.tsx](src/view.tsx), [navigation.ts](src/navigation.ts), [approval.ts](src/approval.ts) |
@@ -1452,8 +1453,7 @@ The `test` job runs `nix flake check`. None of the three jobs requires model cre
 Pass Node test options after `--`, for example `nix run .#test -- --test-name-pattern worktree`.
 The local integration command requires unprivileged user and network namespaces. The flake check uses the Nix sandbox instead.
 Set `OPENCODE_BIN` to test a specific OpenCode executable locally.
-The suite uses an isolated home, a loopback-only network and a scripted provider in a disposable plugin copy.
-It checks production provider restrictions separately without credentials.
+The suite runs the plugin with an isolated home, a loopback-only network and a scripted provider.
 
 ### Session probe
 
