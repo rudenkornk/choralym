@@ -3,11 +3,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { loadWorkflow } from "../definition.ts";
-import { conversations } from "../navigation.ts";
-import { runner } from "../runner.ts";
-import type { Sessions } from "../sessions.ts";
-import { store } from "../store.ts";
+import { loadWorkflow } from "../src/definition.ts";
+import { conversations } from "../src/navigation.ts";
+import { runner } from "../src/runner.ts";
+import type { Sessions } from "../src/sessions.ts";
+import { store } from "../src/store.ts";
 
 function fixture(t: TestContext, turn: Sessions["turn"]) {
   const dir = mkdtempSync(join(tmpdir(), "consult-"));

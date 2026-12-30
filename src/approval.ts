@@ -5,7 +5,7 @@ import type { Answer } from "./engine.ts";
 type Gate = Extract<Snapshot, { status: "waiting" }>;
 type Context = Plugin.Context;
 export function approvalPrefix(gate: Gate) {
-  return `frm_workflow_${gate.revision}_`;
+  return `frm_choralym_${gate.revision}_`;
 }
 
 // OpenCode returns a free-text answer and a selected option in the same string field.
@@ -57,7 +57,7 @@ export async function ask(
     if (resume) ctx.ui.router.navigate({ type: "session", sessionID });
     else
       ctx.ui.toast.show({
-        message: `${gate.name}: awaiting your decision · /workflow resume`,
+        message: `${gate.name}: awaiting your decision · /choralym resume`,
       });
   }
   if (await pending(ctx, gate)) return;

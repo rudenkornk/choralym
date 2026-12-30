@@ -64,7 +64,7 @@ function monitor(ctx: Plugin.Context, view: ReturnType<typeof workflowView>) {
     if (state.status === "budget" && previous?.status !== "budget")
       ctx.ui.toast.show({
         variant: "warning",
-        message: `${state.message}. Use /workflow budget to extend.`,
+        message: `${state.message}. Use /choralym budget to extend.`,
         duration: 8000,
       });
     view.update(state);
@@ -112,7 +112,7 @@ function monitor(ctx: Plugin.Context, view: ReturnType<typeof workflowView>) {
     if (previous?.status === "waiting" && previous.revision === data.revision)
       void show(previous, false, data.id).catch(() => {
         ctx.ui.toast.show({
-          message: "Could not open the decision. Use /workflow resume.",
+          message: "Could not open the decision. Use /choralym resume.",
         });
       });
   });
@@ -243,10 +243,10 @@ async function run(
   const [verb, args, extra] = input.trim().split(/\s+/);
   if (extra || (args && verb !== "validate" && verb !== "new"))
     throw Error(
-      "Usage: /workflow [name], /workflow new [name] or /workflow validate <name>",
+      "Usage: /choralym [name], /choralym new [name] or /choralym validate <name>",
     );
   if (verb === "validate") {
-    if (!args) throw Error("Usage: /workflow validate <name>");
+    if (!args) throw Error("Usage: /choralym validate <name>");
     toast.show({ message: `Valid workflow: ${await client.validate(args)}` });
     return;
   }
@@ -440,7 +440,7 @@ async function present(
           ]
         : []),
       ...(["paused", "interrupted", "ready", "budget"].includes(state.status)
-        ? ["Continue with /workflow resume."]
+        ? ["Continue with /choralym resume."]
         : []),
       `Artifacts: ${state.artifacts}`,
       ...paths,
@@ -452,7 +452,7 @@ async function present(
 }
 
 export default Plugin.define({
-  id: "workflows.tui",
+  id: "choralym.tui",
   setup(ctx) {
     const client = monitor(ctx, workflowView(ctx));
     const removeRenderer = ctx.markdown.registerCodeBlockRenderer(
@@ -514,10 +514,10 @@ export default Plugin.define({
       mode: "global",
       commands: [
         {
-          id: "workflows.manage",
+          id: "choralym.manage",
           title: "Manage workflows",
           palette: true,
-          slash: { name: "workflow", arguments: true },
+          slash: { name: "choralym", arguments: true },
           async run(input) {
             await run(ctx, client, input ?? "").catch(report);
           },

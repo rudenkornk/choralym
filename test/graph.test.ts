@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compile } from "../graph.ts";
+import { compile } from "../src/graph.ts";
 
 test("track implicit worktree publication across branches, gates and processors", () => {
   const flow = `start: choose

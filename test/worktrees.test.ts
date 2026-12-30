@@ -10,12 +10,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { selectDriver, worktrees } from "../worktrees.ts";
-import { runner } from "../runner.ts";
-import { loadWorkflow, workflows } from "../definition.ts";
+import { selectDriver, worktrees } from "../src/worktrees.ts";
+import { runner } from "../src/runner.ts";
+import { loadWorkflow, workflows } from "../src/definition.ts";
 import { fileURLToPath } from "node:url";
-import { store } from "../store.ts";
-import type { Sessions } from "../sessions.ts";
+import { store } from "../src/store.ts";
+import type { Sessions } from "../src/sessions.ts";
 import { stringify } from "yaml";
 
 function fixture(t: TestContext) {
@@ -54,7 +54,7 @@ test("the bundled example inspects a commit before explicitly integrating it int
   git(root, "config", "user.name", "Test");
   git(root, "config", "user.email", "test@example.org");
   git(root, "config", "commit.gpgsign", "false");
-  const example = fileURLToPath(new URL("../example/", import.meta.url));
+  const example = fileURLToPath(new URL("../examples/", import.meta.url));
   const workflow = loadWorkflow(workflows(example, example, dir), "worktrees");
   const driver = runner(root, {} as Sessions, dir);
   const gate = await driver.execute({ action: "start", workflow });
@@ -76,7 +76,7 @@ test("the bundled example inspects a commit before explicitly integrating it int
     git(
       root,
       "show",
-      `${result!.revisions.inspection.revision.commit}:project/workflow-example.txt`,
+      `${result!.revisions.inspection.revision.commit}:project/choralym-example.txt`,
     ),
     "Ready for review",
   );

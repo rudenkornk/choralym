@@ -1,11 +1,11 @@
-# OpenCode workflows
+# Choralym
 
 Run a sequence of scripts, agent assignments and human decisions from the OpenCode terminal.
 Define the steps and their possible outcomes in `workflow.yaml`.
 The server saves progress so you can close the terminal, come back to a decision or recover an interrupted step.
 
 - **First run:** [Install the plugin](#installation) and [try a workflow without a model](#your-first-workflow).
-- **Returning to a run:** use `/workflow` to open it and `/workflow resume` to continue.
+- **Returning to a run:** use `/choralym` to open it and `/choralym resume` to continue.
 - **Writing a workflow:** start with the [YAML reference](#workflow-language) or a [recipe](#cookbook).
 
 ## Contents
@@ -39,13 +39,13 @@ Add the plugin to `~/.config/opencode/opencode.jsonc`, replacing the package pat
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/absolute/path/to/opencode-workflows"],
+  "plugins": ["/absolute/path/to/choralym"],
 }
 ```
 
-Put global settings in `$XDG_CONFIG_HOME/opencode/workflows.yaml`, normally `~/.config/opencode/workflows.yaml`.
+Put global settings in `$XDG_CONFIG_HOME/opencode/choralym.yaml`, normally `~/.config/opencode/choralym.yaml`.
 The file and each of its four maps are optional.
-Both local and global workflows use these defaults. Individual definitions still live in `workflows/<name>/workflow.yaml`.
+Both local and global workflows use these defaults. Individual definitions still live in `choralym/workflows/<name>/workflow.yaml`.
 
 ```yaml
 model_profiles:
@@ -62,7 +62,7 @@ permission_presets:
 
 Add [worktree drivers](#worktree-drivers) to the same file for repositories other than Git.
 Validation and new runs read the file again. Resuming a run uses its saved settings.
-The [headline example](example/.opencode/workflows/headline/workflow.yaml) uses `light` and `balanced`.
+The [headline example](examples/.opencode/choralym/workflows/headline/workflow.yaml) uses `light` and `balanced`.
 
 | Feature                                                  | Additional requirements                                                                        |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -78,7 +78,7 @@ See [permissions and isolation](#permissions-and-isolation) before running a wor
 
 ### Your first workflow
 
-Create `.opencode/workflows/hello/workflow.yaml` in a project.
+Create `.opencode/choralym/workflows/hello/workflow.yaml` in a project.
 This complete example needs no credentials, prompt files or scripts.
 
 ```yaml
@@ -101,11 +101,11 @@ nodes:
       message: "Hello, ${name}!"
 ```
 
-1. Open the project in OpenCode and run `/workflow validate hello`.
-1. Run `/workflow hello`. Close the question preview, choose **Enter a name** and type `Ada`.
+1. Open the project in OpenCode and run `/choralym validate hello`.
+1. Run `/choralym hello`. Close the question preview, choose **Enter a name** and type `Ada`.
 1. The plugin displays `Hello, Ada!` and reports success. `greet` has no routes, so it needs no further decision.
-1. Run `/workflow hello` again. The previous run finished, so you get a fresh question.
-   Choose **Leave waiting** and use `/workflow` to reopen that same question.
+1. Run `/choralym hello` again. The previous run finished, so you get a fresh question.
+   Choose **Leave waiting** and use `/choralym` to reopen that same question.
 
 ### Try the bundled examples
 
@@ -113,25 +113,25 @@ From the plugin source directory, launch a disposable project:
 
 ```bash
 project=$(mktemp -d)
-cp -R example/.opencode "$project/"
+cp -R examples/.opencode "$project/"
 opencode "$project"
 ```
 
-- **[Note](example/.opencode/workflows/note/workflow.yaml)** uses only dialogs and a script.
-  Run `/workflow`, choose `local:note`, select **Write note** and enter `A first draft`.
+- **[Note](examples/.opencode/choralym/workflows/note/workflow.yaml)** uses only dialogs and a script.
+  Run `/choralym`, choose `local:note`, select **Write note** and enter `A first draft`.
   Close the preview and choose **Replace text** to revise it.
-  Choose **Leave waiting**, then `/workflow resume` and **Save**.
+  Choose **Leave waiting**, then `/choralym resume` and **Save**.
   Look for `note.md` at the reported published path, not in the project directory.
-- **[Headline](example/.opencode/workflows/headline/workflow.yaml)** adds a persistent writer, a length check and a fresh reviewer.
-  Run `/workflow headline`, choose **Enter announcement** and enter `The city library will open on Sundays starting in June`.
+- **[Headline](examples/.opencode/choralym/workflows/headline/workflow.yaml)** adds a persistent writer, a length check and a fresh reviewer.
+  Run `/choralym headline`, choose **Enter announcement** and enter `The city library will open on Sundays starting in June`.
   At approval, choose **Type your own answer** to ask the writer about the wording.
-  Use `/workflow resume` to reopen the decision, then **Request revision** to send specific feedback.
+  Use `/choralym resume` to reopen the decision, then **Request revision** to send specific feedback.
   The same writer revises the headline. A new reader checks it before you approve or reject it.
-- **[Worktrees](example/.opencode/workflows/worktrees/workflow.yaml)** needs Git and a configured commit identity, but no model.
+- **[Worktrees](examples/.opencode/choralym/workflows/worktrees/workflow.yaml)** needs Git and a configured commit identity, but no model.
   In a disposable project, run `git init` and `git commit --allow-empty -m "Initial commit"` before launching OpenCode.
-  Run `/workflow worktrees`. The script commits a sample file in `development` and reads the commit from `inspection`.
+  Run `/choralym worktrees`. The script commits a sample file in `development` and reads the commit from `inspection`.
   Choose **apply** to cherry-pick it into `inspection`, or **skip** to leave that checkout at the base.
-  The launch directory receives neither change. Inspect `/workflow status`, then run `/workflow cleanup`.
+  The launch directory receives neither change. Inspect `/choralym status`, then run `/choralym cleanup`.
 
 ## Core concepts
 
@@ -159,7 +159,7 @@ Choosing **Replace text** starts another **visit** to the script in the same **r
 
 ```text
 project/
-└── .opencode/workflows/release/
+└── .opencode/choralym/workflows/release/
     ├── workflow.yaml
     ├── agents/author.md
     ├── draft.md
@@ -171,8 +171,8 @@ Only `workflow.yaml` is required. The directory name is the workflow name.
 
 | Scope            | Discovery                                                                                                                                             |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `local:release`  | Search `.opencode/workflows/release/` from the current OpenCode directory up to and including the OpenCode project root. The nearest definition wins. |
-| `global:release` | Look under `$XDG_CONFIG_HOME/opencode/workflows/release/`, normally `~/.config/opencode/workflows/release/`.                                          |
+| `local:release`  | Search `.opencode/choralym/workflows/release/` from the current OpenCode directory up to and including the OpenCode project root. The nearest definition wins. |
+| `global:release` | Look under `$XDG_CONFIG_HOME/opencode/choralym/workflows/release/`, normally `~/.config/opencode/choralym/workflows/release/`.                                          |
 
 **Working directory** means the directory where you start a run, even if the definition lives in a parent directory.
 **Workflow directory** means the selected definition directory. Prompt and schema paths are relative to it.
@@ -182,27 +182,27 @@ Use `${workflow_dir}` when a script lives beside `workflow.yaml`.
 
 | Command                     | Action                                                                                                                        |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `/workflow`                 | Open an unfinished run here, or start a workflow if there are none.                                                           |
-| `/workflow <name>`          | Open or start a workflow matching the name. Use `local:name` or `global:name` to restrict the scope.                          |
-| `/workflow new [name]`      | Start a separate run, even if the same workflow already has an unfinished run.                                                |
-| `/workflow list`            | Browse all runs, including finished ones, and all discovered definitions. Choose a `+` entry to start a new run.              |
-| `/workflow validate <name>` | Check the current definition without starting it. See [validation stages](#validation-stages).                                |
-| `/workflow tools`           | Search registered tools, including plugin and MCP tools, their permission actions and known resource types.                   |
-| `/workflow status`          | Show the run ID, status, current node, message, artifact paths, worktrees, published revisions and usage.                     |
-| `/workflow budget`          | Inspect usage or extend an exhausted [budget](#budgets) for this run.                                                         |
-| `/workflow sessions`        | Open a participant's conversation, including archived one-shot sessions and consultations.                                    |
-| `/workflow history`         | Inspect visits, newest first. Open an agent session, see validation warnings, inspect a consultation or read a script result. |
-| `/workflow pause`           | Interrupt active work or put a pending decision on hold.                                                                      |
-| `/workflow resume`          | Reopen a decision, continue from a checkpoint or confirm a retry of interrupted work.                                         |
-| `/workflow cancel`          | Permanently stop this run. Keep its saved history, artifacts and conversations.                                               |
-| `/workflow cleanup`         | Confirm removal of a finished run's [worktrees](#worktree-cleanup). Keep the checkpoint and publications.                     |
+| `/choralym`                 | Open an unfinished run here, or start a workflow if there are none.                                                           |
+| `/choralym <name>`          | Open or start a workflow matching the name. Use `local:name` or `global:name` to restrict the scope.                          |
+| `/choralym new [name]`      | Start a separate run, even if the same workflow already has an unfinished run.                                                |
+| `/choralym list`            | Browse all runs, including finished ones, and all discovered definitions. Choose a `+` entry to start a new run.              |
+| `/choralym validate <name>` | Check the current definition without starting it. See [validation stages](#validation-stages).                                |
+| `/choralym tools`           | Search registered tools, including plugin and MCP tools, their permission actions and known resource types.                   |
+| `/choralym status`          | Show the run ID, status, current node, message, artifact paths, worktrees, published revisions and usage.                     |
+| `/choralym budget`          | Inspect usage or extend an exhausted [budget](#budgets) for this run.                                                         |
+| `/choralym sessions`        | Open a participant's conversation, including archived one-shot sessions and consultations.                                    |
+| `/choralym history`         | Inspect visits, newest first. Open an agent session, see validation warnings, inspect a consultation or read a script result. |
+| `/choralym pause`           | Interrupt active work or put a pending decision on hold.                                                                      |
+| `/choralym resume`          | Reopen a decision, continue from a checkpoint or confirm a retry of interrupted work.                                         |
+| `/choralym cancel`          | Permanently stop this run. Keep its saved history, artifacts and conversations.                                               |
+| `/choralym cleanup`         | Confirm removal of a finished run's [worktrees](#worktree-cleanup). Keep the checkpoint and publications.                     |
 
-Use a qualified name for a definition named like a command, for example `/workflow local:status`.
+Use a qualified name for a definition named like a command, for example `/choralym local:status`.
 Launch commands take a name only. Collect a request in a [human node](#human-nodes) or read a [workspace input](#workspace-inputs).
 
 ### Which run opens?
 
-1. `/workflow [name]` first looks for unfinished runs in this working directory.
+1. `/choralym [name]` first looks for unfinished runs in this working directory.
    An unqualified name matches runs in either scope, even if a different definition would win on a new launch.
 1. One match opens directly. Several matches open a searchable picker.
    Search by workflow, short run ID or node. Entries show status and last update time.
@@ -223,7 +223,7 @@ For a run without any sessions, use these commands outside another run's session
 
 The first participant session takes focus. Each additional agent can open a background tab on first use with `tab: true`.
 Reopening a run focuses its discussion or most recent assignment when available and restores the configured tabs.
-Use `/workflow sessions` to reach other conversations.
+Use `/choralym sessions` to reach other conversations.
 
 - **Sidebar:** click the run heading for status, a node for visits or a pending decision, and an agent for sessions.
   `▸` marks the displayed agent, `●` beside an agent means an active session, `×N` counts repeated visits and `⚠` counts warnings.
@@ -240,18 +240,18 @@ Use `/workflow sessions` to reach other conversations.
 ### Discuss a decision
 
 A human node with a discussion agent opens a native form in that agent's session **without starting a model turn**.
-If it opens in another tab, run `/workflow resume` from the same run to jump to it.
+If it opens in another tab, run `/choralym resume` from the same run to jump to it.
 
 1. Select a route to decide. If it requires text, enter the response in the additional field.
 1. To talk first, choose **Type your own answer** or dismiss the form with `Esc` and send a normal message.
    Typing a route name in chat never selects it.
-1. Reopen the form with `/workflow resume` or the composer indicator.
+1. Reopen the form with `/choralym resume` or the composer indicator.
    The agent can call `present_decision()` with no arguments to show the current form.
    It cannot select a route. Ordinary chat replies do not reopen the form automatically.
 
 Without a discussion agent, a standalone dialog shows the message and then the choices.
 **Leave waiting** or dismissing the form keeps the decision pending.
-`/workflow pause` changes the state to `paused` and suspends the decision until you resume.
+`/choralym pause` changes the state to `paused` and suspends the decision until you resume.
 Only a reply for the current run, session and checkpoint can advance a native form.
 
 ## Workflow lifecycle
@@ -280,15 +280,15 @@ You can cancel any unfinished run. The server can also stop between steps, leavi
 | --------- | ------------- | --------------------------------------------------------------------------------------------------- |
 | `●`       | `running`     | The server drives the run. Pause to interrupt a script, assignment or active consultations.         |
 | `◉`       | `waiting`     | A human must select a route. Reopening the decision does not repeat the preceding step.             |
-| `⚠`       | `budget`      | Inspect usage with `/workflow status`. Use `/workflow budget` or `/workflow resume` to extend.      |
+| `⚠`       | `budget`      | Inspect usage with `/choralym status`. Use `/choralym budget` or `/choralym resume` to extend.      |
 | `Ⅱ`       | `paused`      | Resume restores the saved decision or continues work. Interrupted work requires retry confirmation. |
 | `!`       | `interrupted` | A step began without a recorded result. Inspect side effects before retrying or cancelling.         |
 | `○`       | `ready`       | The next step is known and has no in-progress attempt. Resume continues without a retry prompt.     |
 | `✓`       | `success`     | A route ended at `$success` or a node completed without routes.                                     |
 | `×`       | `failure`     | A route ended at `$failure` or a step failed.                                                       |
-| `×`       | `cancelled`   | You permanently abandoned the run with `/workflow cancel`.                                          |
+| `×`       | `cancelled`   | You permanently abandoned the run with `/choralym cancel`.                                          |
 
-The last three states are final. Use `/workflow list` to inspect them and `/workflow new` to start over.
+The last three states are final. Use `/choralym list` to inspect them and `/choralym new` to start over.
 A route named `cancel` that goes to `$failure` records **failure**. Only the management command records **cancelled**.
 
 ### Multiple runs
@@ -395,9 +395,9 @@ Rates are saved on first use per model and run. These estimates do not measure y
 **Exhaustion suspends work.** The engine checks before a new visit, consultation or model request.
 An operation already in progress may exceed the limit. A successful final result still counts.
 Agents see their remaining allowances and warnings at 75% and 90%.
-Use `/workflow status` for cumulative usage and raw model statistics, or `/workflow history` for individual visits.
+Use `/choralym status` for cumulative usage and raw model statistics, or `/choralym history` for individual visits.
 
-Choose `/workflow budget` to add an allowance, remove the exhausted limit for this run or leave the run suspended.
+Choose `/choralym budget` to add an allowance, remove the exhausted limit for this run or leave the run suspended.
 Extensions do not change the YAML. A live assignment keeps its session and occupies the working directory until you continue, pause or cancel.
 After a server restart, extend the budget and [confirm the retry](#retrying-interrupted-work) for an interrupted assignment.
 
@@ -447,12 +447,12 @@ To handle an expected rejection in the graph, return a valid result choosing tha
 | Stage                       | Checks                                                                                                                                 |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Editor                      | The exported JSON Schema describes the allowed structure and field types.                                                              |
-| `/workflow validate <name>` | Check YAML, processors, graph, data flow, prompts, roles, profiles, presets, schemas and `initial` values.                             |
+| `/choralym validate <name>` | Check YAML, processors, graph, data flow, prompts, roles, profiles, presets, schemas and `initial` values.                             |
 | New run                     | Repeat definition checks, initialize artifacts and validate required and present optional external inputs.                             |
 | Execution                   | Resolve actual template values, create sessions, check model availability and permissions, run commands and validate selected results. |
 
 From the plugin source directory, export the editor schema with `npm run --silent schema > workflow.schema.json`.
-Use `/workflow validate <name>` for checks that require the complete definition.
+Use `/choralym validate <name>` for checks that require the complete definition.
 Validation does not run scripts, start model turns or guarantee that workspace files exist.
 
 The graph must satisfy these rules:
@@ -644,7 +644,7 @@ inspect:
 ```
 
 The required input must be published on every incoming path. Use `inputs: ["development?"]` if it may be absent.
-The [complete Git example](example/.opencode/workflows/worktrees/workflow.yaml) adds an explicit integration step after approval.
+The [complete Git example](examples/.opencode/choralym/workflows/worktrees/workflow.yaml) adds an explicit integration step after approval.
 
 ### Pass a file
 
@@ -662,8 +662,8 @@ It creates parent directories and replaces a directory as a whole, removing extr
 
 ### Worktree drivers
 
-The default [Git driver](git.mjs) creates detached linked worktrees and retains the base and published commits under `refs/opencode-workflows/<run-id>/`.
-For another VCS, register an executable in `workflows.yaml` alongside `model_profiles`.
+The default [Git driver](src/git.mjs) creates detached linked worktrees and retains the base and published commits under `refs/choralym/<run-id>/`.
+For another VCS, register an executable in `choralym.yaml` alongside `model_profiles`.
 
 ```yaml
 worktree_drivers:
@@ -693,8 +693,8 @@ Report a missing or replaced saved checkout instead of silently recreating it. O
 
 ### Worktree cleanup
 
-Worktrees survive success, failure, cancellation, pauses and restarts. Inspect paths and revisions with `/workflow status`.
-Once a run finishes, save any remaining work and use `/workflow cleanup` from the original location.
+Worktrees survive success, failure, cancellation, pauses and restarts. Inspect paths and revisions with `/choralym status`.
+Once a run finishes, save any remaining work and use `/choralym cleanup` from the original location.
 Confirm the listed paths. The bundled Git driver uses normal removal checks without forcing removal.
 If removal stops, resolve the reported problem and run cleanup again. The checkpoint records each successful removal.
 Cleanup keeps the history, saved artifact snapshots and revision descriptors. It never removes `$root`.
@@ -794,7 +794,7 @@ Bundled frontmatter accepts these fields:
 
 ### Agent settings
 
-Set `agents.<id>` in `workflows.yaml` for global defaults or in `workflow.yaml` for one workflow.
+Set `agents.<id>` in `choralym.yaml` for global defaults or in `workflow.yaml` for one workflow.
 A workflow entry **replaces the whole global entry** for that ID. A bundled agent takes settings only from the workflow.
 These settings configure an existing agent. They do not define its system prompt or create a missing role.
 
@@ -815,7 +815,7 @@ They do not restrict file access or erase information already in conversation hi
 
 ### Model selection
 
-Define `model_profiles` in `workflows.yaml`. Values use `provider/model` or `provider/model#variant`.
+Define `model_profiles` in `choralym.yaml`. Values use `provider/model` or `provider/model#variant`.
 Fast models have their own catalog IDs.
 An explicit `model_profile` wins over the agent's model. An unknown profile is an error.
 Graph agents, discussion agents and consultants need a model or profile. A delegated helper can inherit the parent's model.
@@ -972,7 +972,7 @@ Only ordinary nodes can be named directly as destinations.
 
 ### Binding a pipeline
 
-These fragments come from the [headline example](example/.opencode/workflows/headline/workflow.yaml).
+These fragments come from the [headline example](examples/.opencode/choralym/workflows/headline/workflow.yaml).
 The processor declares a continuation and leaves the rejection target to its caller:
 
 ```yaml
@@ -1122,7 +1122,7 @@ Both tasks share a conversation. They do not share the same effective tool list.
 
 ### Rule precedence
 
-1. A preset in `workflow.yaml` replaces a same-named preset in `workflows.yaml`. Other global presets remain available.
+1. A preset in `workflow.yaml` replaces a same-named preset in `choralym.yaml`. Other global presets remain available.
    Presets cannot inherit from each other. An unknown preset is a definition error.
 1. Start with the bundled agent's Markdown rules, if any. Native agents retain their native OpenCode rules.
 1. Append the agent's preset and then its inline rules.
@@ -1137,7 +1137,7 @@ Both tasks share a conversation. They do not share the same effective tool list.
   A shell pattern ending in a space and `*` also matches the bare command. For example, `git status *` matches `git status`.
   For `read`, `edit` and `external_directory`, a leading `~` or `$HOME` expands to the home directory.
 - Use `edit` for `patch`, `write` and `edit`. Use `<server>_<tool>` for MCP tools.
-  Rules can name tools that are not installed. Run `/workflow tools` for the registry and resource hints.
+  Rules can name tools that are not installed. Run `/choralym tools` for the registry and resource hints.
 - A call must pass for every checked resource.
   Resource types include paths for `read` and `edit`, commands for `shell`, URLs for `webfetch`, queries for `websearch` and agent IDs for `consult` and `subagent`.
   `glob` and `grep` match their search patterns. Tools without a resource use `*`.
@@ -1175,7 +1175,7 @@ It releases when the owning process exits. It cannot prevent another program or 
 The default state directory is `~/.local/state`. Set `XDG_STATE_HOME` to use another location.
 
 ```text
-$XDG_STATE_HOME/opencode-workflows/<directory-hash>/<run-id>/
+$XDG_STATE_HOME/choralym/<directory-hash>/<run-id>/
 ├── checkpoint.json
 ├── worktrees/         # Driver state and run-owned checkouts, when used
 └── artifacts/
@@ -1184,7 +1184,7 @@ $XDG_STATE_HOME/opencode-workflows/<directory-hash>/<run-id>/
     └── published/    # Managed versions and cross-worktree file snapshots
 ```
 
-Use `/workflow status` for the actual paths.
+Use `/choralym status` for the actual paths.
 Each checkpoint records the loaded definition, current node, visit counts, history, session IDs, artifact bindings, handoff, pending decision or interrupted work and outcome.
 OpenCode stores the conversations. The plugin replaces each checkpoint atomically and assigns a fresh revision to reject stale replies.
 
@@ -1195,16 +1195,16 @@ OpenCode stores the conversations. The plugin replaces each checkpoint atomicall
 | Schema source or bundle, inline values, managed bindings and workspace paths | Actual workspace file contents                                          |
 | Pending human question, prior visits and session IDs                         | OpenCode conversation history for those sessions                        |
 
-Use `/workflow new` to pick up a revised graph, prompt, schema or `initial` value.
+Use `/choralym new` to pick up a revised graph, prompt, schema or `initial` value.
 Editing a script can affect an existing run. Workspace files stay live in the source checkout even when other checkouts receive snapshots.
 
 ### Retrying interrupted work
 
 Closing a client leaves the run on the server if the server stays up.
-After a server restart, open the same directory, run `/workflow` and inspect `/workflow status` or `/workflow history`.
+After a server restart, open the same directory, run `/choralym` and inspect `/choralym status` or `/choralym history`.
 The server does not automatically repeat an unfinished assignment.
 
-| Last saved point         | `/workflow resume`                                                                                                                         |
+| Last saved point         | `/choralym resume`                                                                                                                         |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Decision                 | Reopen the saved question and discussion session. Do not rerun its producer.                                                               |
 | Between steps            | Start the next step from the checkpoint.                                                                                                   |
@@ -1262,7 +1262,7 @@ nodes:
 ```
 
 Both `submit` and `revise` supply `$message`, so `draft` can require it.
-For a request that several agents need to read, capture it in a named artifact instead, as in [headline](example/.opencode/workflows/headline/workflow.yaml).
+For a request that several agents need to read, capture it in a named artifact instead, as in [headline](examples/.opencode/choralym/workflows/headline/workflow.yaml).
 
 ### Import a workspace file
 
@@ -1326,7 +1326,7 @@ nodes:
 
 ### Check a draft before review
 
-Use the [measurement pipeline](#binding-a-pipeline) and [measure.mjs](example/.opencode/workflows/headline/measure.mjs) to check a headline before the reader sees it.
+Use the [measurement pipeline](#binding-a-pipeline) and [measure.mjs](examples/.opencode/choralym/workflows/headline/measure.mjs) to check a headline before the reader sees it.
 The script chooses `valid` for one nonempty line of at most 80 characters.
 For an invalid headline, it exits successfully with `route: "shorten"` and a feedback message.
 That distinction lets the writer revise the draft instead of terminating the run on a script error.
@@ -1357,24 +1357,24 @@ nodes:
 start: implement
 ```
 
-For a complete example with a deny-by-default preset, see the reader and writer in [headline](example/.opencode/workflows/headline/workflow.yaml).
+For a complete example with a deny-by-default preset, see the reader and writer in [headline](examples/.opencode/choralym/workflows/headline/workflow.yaml).
 
 ## Troubleshooting
 
 | Symptom                                      | What to check                                                                                                                  |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `/workflow` shows an old run                 | It prefers unfinished runs. Use `/workflow new <name>` for a fresh definition or `/workflow list` to inspect all runs.         |
+| `/choralym` shows an old run                 | It prefers unfinished runs. Use `/choralym new <name>` for a fresh definition or `/choralym list` to inspect all runs.         |
 | Missing or unexpected definition             | Check the launch directory, `workflow.yaml` filename, project boundary and [scope](#workflow-locations). Try a qualified name. |
 | A run disappeared after changing directories | Return to the original canonical working directory and check `XDG_STATE_HOME`.                                                 |
 | `Workflow ... is already running`            | Open the executing run and pause it there before starting or resuming another.                                                 |
-| A decision disappeared or a reply was stale  | Open the owning run and use `/workflow resume` to show the current checkpoint's form.                                          |
+| A decision disappeared or a reply was stale  | Open the owning run and use `/choralym resume` to show the current checkpoint's form.                                          |
 | Validation succeeds but launch fails         | Check external inputs, model availability, ChatGPT sign-in and server-side executable paths.                                   |
 | `Artifact ... may be unavailable`            | Check every branch and first loop pass. Make the input optional, supply `initial` or produce it on every required path.        |
 | `Missing workflow value`                     | Check optional inputs, missing senders at launch and unbound dynamic paths. Read optional data from the manifest.              |
-| An output is missing or invalid              | Check the route, path, type, schema and response capture. Inspect `/workflow history` for repair warnings.                     |
+| An output is missing or invalid              | Check the route, path, type, schema and response capture. Inspect `/choralym history` for repair warnings.                     |
 | A script prints a result but routing fails   | Write JSON to `WORKFLOW_RESULT`. Stdout and stderr are diagnostic streams.                                                     |
-| A tool is missing or denied                  | Check `/workflow tools`, role mode, task type, `workspace`, node preset, rule order and native permissions.                    |
-| `Budget exhausted`                           | Inspect `/workflow status` and `/workflow history`. Use `/workflow budget` to extend or `/workflow cancel` to stop.            |
+| A tool is missing or denied                  | Check `/choralym tools`, role mode, task type, `workspace`, node preset, rule order and native permissions.                    |
+| `Budget exhausted`                           | Inspect `/choralym status` and `/choralym history`. Use `/choralym budget` to extend or `/choralym cancel` to stop.            |
 | An interrupted step may have changed files   | Inspect the workspace and processes before confirming a [retry](#retrying-interrupted-work).                                   |
 
 ## Development
@@ -1383,16 +1383,16 @@ For a complete example with a deny-by-default preset, see the reader and writer 
 
 | Responsibility                          | Files                                                                                                                            |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Discovery, schema and graph checks      | [definition.ts](definition.ts), [types.ts](types.ts), [graph.ts](graph.ts)                                                       |
-| Transitions, scheduling and checkpoints | [engine.ts](engine.ts), [runner.ts](runner.ts), [store.ts](store.ts)                                                             |
-| Accounting and budget suspension        | [usage.ts](usage.ts), [meter.ts](meter.ts), [budget.ts](budget.ts), [statistics.ts](statistics.ts)                               |
-| Data, templates and scripts             | [artifacts.ts](artifacts.ts), [context.ts](context.ts), [actions.ts](actions.ts)                                                 |
-| Worktree lifecycle and Git driver       | [worktrees.ts](worktrees.ts), [git.mjs](git.mjs)                                                                                 |
-| Assignments and conversations           | [agent.ts](agent.ts), [sessions.ts](sessions.ts), [reply.ts](reply.ts), [consult.ts](consult.ts), [delegation.ts](delegation.ts) |
-| Role and model resolution               | [roles.ts](roles.ts), [registry.ts](registry.ts), [provider.ts](provider.ts)                                                     |
-| Permissions and instructions            | [permissions.ts](permissions.ts), [instructions.ts](instructions.ts)                                                             |
-| Server and protocol                     | [index.ts](index.ts), [rpc.ts](rpc.ts)                                                                                           |
-| Terminal                                | [tui.ts](tui.ts), [view.tsx](view.tsx), [navigation.ts](navigation.ts), [approval.ts](approval.ts)                               |
+| Discovery, schema and graph checks      | [definition.ts](src/definition.ts), [types.ts](src/types.ts), [graph.ts](src/graph.ts)                                                       |
+| Transitions, scheduling and checkpoints | [engine.ts](src/engine.ts), [runner.ts](src/runner.ts), [store.ts](src/store.ts)                                                             |
+| Accounting and budget suspension        | [usage.ts](src/usage.ts), [meter.ts](src/meter.ts), [budget.ts](src/budget.ts), [statistics.ts](src/statistics.ts)                               |
+| Data, templates and scripts             | [artifacts.ts](src/artifacts.ts), [context.ts](src/context.ts), [actions.ts](src/actions.ts)                                                 |
+| Worktree lifecycle and Git driver       | [worktrees.ts](src/worktrees.ts), [git.mjs](src/git.mjs)                                                                                 |
+| Assignments and conversations           | [agent.ts](src/agent.ts), [sessions.ts](src/sessions.ts), [reply.ts](src/reply.ts), [consult.ts](src/consult.ts), [delegation.ts](src/delegation.ts) |
+| Role and model resolution               | [roles.ts](src/roles.ts), [registry.ts](src/registry.ts), [provider.ts](src/provider.ts)                                                     |
+| Permissions and instructions            | [permissions.ts](src/permissions.ts), [instructions.ts](src/instructions.ts)                                                             |
+| Server and protocol                     | [index.ts](src/index.ts), [rpc.ts](src/rpc.ts)                                                                                           |
+| Terminal                                | [tui.ts](src/tui.ts), [view.tsx](src/view.tsx), [navigation.ts](src/navigation.ts), [approval.ts](src/approval.ts)                               |
 
 ### Tests
 
@@ -1414,7 +1414,7 @@ jq -n --arg plugin "$PWD/probe" '{plugins: [$plugin]}' > "$project/opencode.json
 opencode "$project"
 ```
 
-Run `/workflow-probe`. Astra Fast receives a random marker and returns it in a JSON block.
+Run `/choralym-probe`. Astra Fast receives a random marker and returns it in a JSON block.
 Cancel at the confirmation to stop, or confirm to test isolation.
 Luna Fast must report no marker, then Astra must recall the original value without seeing it in the new prompt.
 The probe denies tool calls and removes its sessions after completion or cancellation.

@@ -106,7 +106,7 @@ function composerLine(ctx: Context, run: Snapshot, sessionID: string) {
         queueMicrotask(() => setWidth(size));
       }}
       onMouseDown={() =>
-        ctx.keymap.dispatch("workflows.manage", pending ? "resume" : "status")
+        ctx.keymap.dispatch("choralym.manage", pending ? "resume" : "status")
       }
     >
       <text fg={color} flexShrink={0}>{`┃${" ".repeat(padding())} `}</text>
@@ -237,7 +237,7 @@ export function workflowView(ctx: Context) {
     });
   }
   const command = (input: string) =>
-    ctx.keymap.dispatch("workflows.manage", input);
+    ctx.keymap.dispatch("choralym.manage", input);
   ctx.keymap.layer(() => {
     const route = ctx.ui.router.current();
     if (route.type !== "session" || !visible(route.sessionID)) return {};

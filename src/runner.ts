@@ -471,7 +471,7 @@ export function runner(
     }
     if (active && !stop)
       throw Error(
-        `Workflow ${active.run.workflow.name} #${active.run.id.slice(0, 8)} is already running. Use /workflow pause first.`,
+        `Workflow ${active.run.workflow.name} #${active.run.id.slice(0, 8)} is already running. Use /choralym pause first.`,
       );
     const change = () => files.exclusive(() => apply(command, id), id);
     return stop ? change() : files.exclusive(change);

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runScript, type Script } from "../actions.ts";
+import { runScript, type Script } from "../src/actions.ts";
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { select } from "../engine.ts";
+import { select } from "../src/engine.ts";
 const script = async (
   task: Omit<Script, "inputs" | "workspace">,
   signal = new AbortController().signal,

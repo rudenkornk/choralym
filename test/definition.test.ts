@@ -9,12 +9,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadSettings, loadWorkflow, workflows } from "../definition.ts";
+import { loadSettings, loadWorkflow, workflows } from "../src/definition.ts";
 
 test("read global defaults only from the config home, with path diagnostics", (t) => {
   const config = mkdtempSync(join(tmpdir(), "workflow-settings-"));
   t.after(() => rmSync(config, { recursive: true }));
-  const file = join(config, "opencode/workflows.yaml");
+  const file = join(config, "opencode/choralym.yaml");
   assert.deepEqual(loadSettings(config), {});
   mkdirSync(join(config, "opencode"));
   for (const invalid of [
@@ -26,7 +26,7 @@ test("read global defaults only from the config home, with path diagnostics", (t
     "unknown: true",
   ]) {
     writeFileSync(file, invalid);
-    assert.throws(() => loadSettings(config), /opencode\/workflows\.yaml:/);
+    assert.throws(() => loadSettings(config), /opencode\/choralym\.yaml:/);
   }
   writeFileSync(
     file,
@@ -51,7 +51,7 @@ worktree_drivers:
     "start: check\nnodes: {check: {agent: reviewer, prompt: prompt.md}}",
   );
   writeFileSync(join(config, "prompt.md"), "Review.");
-  writeFileSync(join(config, "workflows.yaml"), "bad: local");
+  writeFileSync(join(config, "choralym.yaml"), "bad: local");
   const review = () =>
     loadWorkflow(
       new Map([["local:test", config]]),
@@ -79,7 +79,7 @@ test("resolve scoped names within the project and prefer the nearest local defin
   const cwd = join(nested, "src");
   mkdirSync(cwd, { recursive: true });
   const install = (base: string, name: string) => {
-    const path = join(base, ".opencode/workflows", name);
+    const path = join(base, ".opencode/choralym/workflows", name);
     mkdirSync(path, { recursive: true });
     writeFileSync(
       join(path, "workflow.yaml"),
@@ -92,7 +92,7 @@ test("resolve scoped names within the project and prefer the nearest local defin
   install(project, "review");
   const nearest = install(nested, "review");
   const global = install(join(root, "bundle"), "review");
-  const dir = join(config, "opencode/workflows");
+  const dir = join(config, "opencode/choralym/workflows");
   mkdirSync(dir, { recursive: true });
   symlinkSync(global, join(dir, "review"));
   const catalog = workflows(cwd, project, config);
@@ -117,11 +117,11 @@ test("prepare separate repository workflows with pinned prompts and models", (t)
   t.after(() => rmSync(root, { recursive: true }));
   const discover = () => workflows(root, root, join(root, "config"));
   assert.equal(discover().size, 0);
-  const dir = join(root, ".opencode/workflows/review");
+  const dir = join(root, ".opencode/choralym/workflows/review");
   const config = join(root, "config");
   mkdirSync(join(config, "opencode"), { recursive: true });
   writeFileSync(
-    join(config, "opencode/workflows.yaml"),
+    join(config, "opencode/choralym.yaml"),
     "model_profiles: {light: openai/example-fast#high}",
   );
   mkdirSync(dir, { recursive: true });

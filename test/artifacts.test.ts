@@ -12,8 +12,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { repository } from "../artifacts.ts";
-import { artifact, validators } from "../types.ts";
+import { repository } from "../src/artifacts.ts";
+import { artifact, validators } from "../src/types.ts";
 import { execFileSync } from "node:child_process";
 
 test("seal managed trees, restore writable output copies and detect tampering", async (t) => {

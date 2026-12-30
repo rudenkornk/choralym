@@ -3,8 +3,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { agentID, resolveRoles, roleDefaults, settings } from "../roles.ts";
-import { resolver } from "../permissions.ts";
+import { agentID, resolveRoles, roleDefaults, settings } from "../src/roles.ts";
+import { resolver } from "../src/permissions.ts";
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "agents-"));

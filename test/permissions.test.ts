@@ -7,7 +7,7 @@ import {
   resolver,
   rules,
   type Policy,
-} from "../permissions.ts";
+} from "../src/permissions.ts";
 
 test("append overrides and start fresh on preset selection", () => {
   const resolve = resolver(

@@ -2,16 +2,16 @@ import { Plugin } from "@opencode/plugin/tui";
 import { probe } from "./rpc.ts";
 
 export default Plugin.define({
-  id: "workflow-probe.tui",
+  id: "choralym-probe.tui",
   setup(ctx) {
     const client = ctx.client.rpc(probe);
     ctx.keymap.layer(() => ({
       mode: "global",
       commands: [
         {
-          id: "workflow.probe",
+          id: "choralym.probe",
           title: "Test workflow sessions",
-          slash: { name: "workflow-probe" },
+          slash: { name: "choralym-probe" },
           palette: true,
           async run() {
             const location = ctx.location ?? ctx.data.location.default();

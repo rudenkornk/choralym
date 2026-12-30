@@ -31,7 +31,7 @@ const command = z.union([
 export type Command = z.infer<typeof command>;
 
 export const api = Rpc.define({
-  id: "workflows",
+  id: "choralym",
   methods: {
     validate: {
       input: z.strictObject({ name: z.string() }),

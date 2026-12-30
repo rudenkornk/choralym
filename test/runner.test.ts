@@ -3,13 +3,13 @@ import { test, type TestContext } from "node:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runner } from "../runner.ts";
-import { store } from "../store.ts";
-import { loadWorkflow, type Workflow } from "../definition.ts";
-import type { Sessions } from "../sessions.ts";
-import { meter } from "../meter.ts";
-import { counts } from "../usage.ts";
-import { extend, gate } from "../budget.ts";
+import { runner } from "../src/runner.ts";
+import { store } from "../src/store.ts";
+import { loadWorkflow, type Workflow } from "../src/definition.ts";
+import type { Sessions } from "../src/sessions.ts";
+import { meter } from "../src/meter.ts";
+import { counts } from "../src/usage.ts";
+import { extend, gate } from "../src/budget.ts";
 
 const workflow: Workflow = {
   name: "test",
@@ -345,7 +345,7 @@ nodes:
     await new Promise((resolve) => setImmediate(resolve));
     const active = driver.list().find((r) => r.status === "running")!;
     assert.equal(driver.status(gate.id)?.status, "waiting");
-    await assert.rejects(driver.execute(begin), /workflow pause/);
+    await assert.rejects(driver.execute(begin), /choralym pause/);
     await assert.rejects(
       driver.execute({
         action: "answer",
@@ -353,7 +353,7 @@ nodes:
         revision: gate.revision,
         answer: { choice: "approve" },
       }),
-      /workflow pause/,
+      /choralym pause/,
     );
     const paused = await driver.execute({
       action: "pause",

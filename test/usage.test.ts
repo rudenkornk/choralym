@@ -7,7 +7,7 @@ import {
   settle,
   usage,
   weighted,
-} from "../usage.ts";
+} from "../src/usage.ts";
 
 const base = { input: 2, output: 10, cache: { read: 0.1, write: 2.5 } };
 const long = {

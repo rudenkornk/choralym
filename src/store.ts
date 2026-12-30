@@ -70,7 +70,7 @@ export function store(
   base = process.env.XDG_STATE_HOME || join(homedir(), ".local/state"),
 ) {
   const key = createHash("sha256").update(realpathSync(root)).digest("hex");
-  const stateDir = join(base, "opencode-workflows");
+  const stateDir = join(base, "choralym");
   const dir = join(stateDir, key);
   const path = (id: string) => join(dir, id, "checkpoint.json");
   const artifacts = (id: string) => join(dir, id, "artifacts");
@@ -122,12 +122,12 @@ export function store(
         reject(
           error.code === "EADDRINUSE"
             ? new Error(
-                "Workflow is already running. Use /workflow pause first.",
+                "Workflow is already running. Use /choralym pause first.",
               )
             : error,
         ),
       );
-      lock.listen(`\0workflow-${process.getuid!()}-${runID ?? key}`, resolve);
+      lock.listen(`\0choralym-${process.getuid!()}-${runID ?? key}`, resolve);
     });
     try {
       return await work();
