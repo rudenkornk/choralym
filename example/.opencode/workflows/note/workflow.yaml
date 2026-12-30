@@ -1,0 +1,30 @@
+start: request
+artifacts:
+  note: markdown
+nodes:
+  request:
+    human:
+      message: What should the note say?
+    routes:
+      write:
+        label: Write note
+        input: text
+        outputs: [$response:$message]
+        to: prepare
+  prepare:
+    run: [node, "${workflow_dir}/note.mjs"]
+    inputs: [$message]
+    outputs: [note]
+    routes: { next: review }
+  review:
+    inputs: [note]
+    human:
+      message: "${note.content}"
+    routes:
+      save: { label: Save, to: $success }
+      reject: { label: Discard, to: $failure }
+      revise:
+        label: Replace text
+        input: text
+        to: prepare
+        outputs: [$response:$message]

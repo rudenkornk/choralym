@@ -1,0 +1,30 @@
+start: develop
+artifacts:
+  development: worktree
+  inspection: worktree
+nodes:
+  develop:
+    workspace: development
+    run:
+      - sh
+      - -ec
+      - |
+        printf 'Ready for review\n' > workflow-example.txt
+        git add workflow-example.txt
+        git commit -m 'docs: add a review sample'
+    routes: { next: inspect }
+  inspect:
+    workspace: { mode: read, worktree: inspection }
+    inputs: [development]
+    run: [git, show, "${development.commit}:./workflow-example.txt"]
+    routes: { next: approve }
+  approve:
+    inputs: [development]
+    human:
+      message: "Apply ${development.commit} to the inspection checkout?"
+    routes:
+      apply: integrate
+      skip: $success
+  integrate:
+    inputs: [development]
+    run: [git, cherry-pick, "${development.commit}"]
