@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
@@ -126,7 +127,7 @@ export function loadWorkflow(
     const available = node.inputs.map(inputName);
     const outputs = "workspace" in node ? destinations(node) : [];
     for (const source of sources)
-      for (const [, ref] of source.matchAll(/\$\{([\w.-]+)\}/g)) {
+      for (const [, ref = ""] of source.matchAll(/\$\{([\w.-]+)\}/g)) {
         if (
           ["node.name", "node.visit", "sender.name", "workflow_dir"].includes(
             ref,
@@ -134,7 +135,7 @@ export function loadWorkflow(
           (ref === "artifacts_dir" && "workspace" in node)
         )
           continue;
-        const [k] = ref.split(".");
+        const [k = ""] = ref.split(".");
         const d = doc.artifacts[k];
         if (d?.type === "worktree") {
           if (
@@ -162,11 +163,11 @@ export function loadWorkflow(
       }
     if (!("agent" in node)) return node;
     const { permissions, ...task } = node;
-    const role = agents[node.agent];
+    const role = lookup(agents, node.agent);
     return {
       ...task,
       consult: consultants(node),
-      prompt: sources[0],
+      prompt: sources[0]!,
       policy: permissions?.preset
         ? [
             ...(scope.locals[node.agent]?.permissions ?? []),

@@ -24,7 +24,11 @@ const revision = z
   .refine((r) => Object.keys(r).length > 0);
 export type Revision = z.infer<typeof revision>;
 type Handle = z.infer<typeof handle>;
-type Driver = { name: string; command: string[]; instructions?: string };
+type Driver = {
+  name: string;
+  command: [string, ...string[]];
+  instructions?: string | undefined;
+};
 export type Worktrees = {
   driver: Driver;
   base: Revision;
@@ -43,7 +47,7 @@ export function selectDriver(root: string, options: Drivers = {}): Driver {
   );
   if (matches.length > 1)
     throw Error(`Multiple worktree drivers match ${directory}`);
-  if (matches.length) {
+  if (matches[0]) {
     const [name, { command, instructions }] = matches[0];
     return { name, command, instructions };
   }

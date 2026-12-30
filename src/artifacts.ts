@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { randomUUID } from "node:crypto";
 import {
   cpSync,
@@ -26,7 +27,7 @@ export type Binding = {
   snapshot?: string;
 };
 export type Bindings = Record<string, Binding>;
-export type Contract = { outputs?: string[] };
+export type Contract = { outputs?: string[] | undefined };
 export function outputNames(c: Contract) {
   return (c.outputs ?? [])
     .filter((k) => k !== "$response:$message")
@@ -101,7 +102,7 @@ export function repository(
     for (const key of reads.map(inputName)) {
       const binding = bindings[key];
       if (!binding?.snapshot || binding.source === tree.name) continue;
-      verifyCopy(key, specs[key], binding, binding.snapshot);
+      verifyCopy(key, lookup(specs, key), binding, binding.snapshot);
       const target = workspacePath(root, binding.path!);
       if (
         binding
@@ -142,7 +143,7 @@ export function repository(
     const reading = reads.map(inputName).filter((k) => k !== "$message");
     const protectedInputs = new Map<string, string>();
     for (const key of new Set([...reading, ...writes])) {
-      const spec = specs[key],
+      const spec = lookup(specs, key),
         old = bindings[key];
       const entry: Entry = { type: spec.type };
       if (old?.revision) {
@@ -182,7 +183,7 @@ export function repository(
     }
     function verifyInputs() {
       for (const [key, path] of protectedInputs) {
-        verifyCopy(key, specs[key], bindings[key], path);
+        verifyCopy(key, lookup(specs, key), lookup(bindings, key), path);
       }
     }
     async function publish(
@@ -199,7 +200,7 @@ export function repository(
       const copies = new Map<string, { file: string; key: string }>();
       for (const key of names) {
         try {
-          const spec = specs[key],
+          const spec = lookup(specs, key),
             previous = bindings[key],
             version = (previous?.version ?? 0) + 1;
           const response = captures(contract, key);
@@ -215,7 +216,7 @@ export function repository(
               next[key] = { version, value };
             continue;
           }
-          let path = outputs[key].path;
+          let path = lookup(outputs, key).path;
           const dynamic = spec.storage === "workspace" && !spec.path;
           if (key in values) {
             const result = values[key];
@@ -294,8 +295,8 @@ export function repository(
       for (const [published, { file, key }] of copies) {
         mkdirSync(dirname(published), { recursive: true });
         cpSync(file, published, { recursive: true });
-        next[key].modes = setAccess(published);
-        verifyCopy(key, specs[key], next[key], published);
+        lookup(next, key).modes = setAccess(published);
+        verifyCopy(key, lookup(specs, key), lookup(next, key), published);
       }
       return next;
     }
@@ -303,7 +304,7 @@ export function repository(
   }
   async function initialize() {
     const names = Object.keys(specs).filter((k) => {
-      const spec = specs[k];
+      const spec = lookup(specs, k);
       if (spec.external === "optional")
         return !!lstatSync(workspacePath(root, spec.path!), {
           throwIfNoEntry: false,
@@ -314,10 +315,13 @@ export function repository(
     const area = prepare({}, "initial", "initial", [], names);
     const values: Record<string, unknown> = {};
     for (const key of names) {
-      const spec = specs[key];
+      const spec = lookup(specs, key);
       if (spec.storage === "inline") values[key] = spec.initial;
       if (spec.storage === "managed")
-        writeFileSync(area.outputs[key].path!, encode(spec, spec.initial));
+        writeFileSync(
+          lookup(area.outputs, key).path!,
+          encode(spec, spec.initial),
+        );
     }
     return area.publish({ outputs: names }, values, "");
   }

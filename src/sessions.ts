@@ -19,22 +19,28 @@ import { catalog, childRole, delegate, publicName } from "./delegation.ts";
 
 type Context = Plugin.Context;
 type Assignment = {
-  meter?: Meter;
+  meter?: Meter | undefined;
   consultant?: string;
   id: string;
-  retry?: () => string;
+  retry?: (() => string) | undefined;
   description: string;
   contract: string;
   human?: boolean;
   visit: string;
-  source?: string;
+  source?: string | undefined;
   metadataOnly?: boolean;
   canEdit?: (path: string) => boolean;
   requesterPolicy?: Policy;
-  consult?: {
-    targets: { name: string; description?: string }[];
-    send(agent: string, message: string, signal: AbortSignal): Promise<string>;
-  };
+  consult?:
+    | {
+        targets: { name: string; description?: string | undefined }[];
+        send(
+          agent: string,
+          message: string,
+          signal: AbortSignal,
+        ): Promise<string>;
+      }
+    | undefined;
   workspace: "read" | "write" | "none";
   root: string;
   artifacts: string;
@@ -55,7 +61,10 @@ export type Role = {
   interactive?: boolean;
 };
 
-function sameModel(a: Model, b: Model) {
+function sameModel(
+  a: { providerID: string; id: string; variant?: string | undefined },
+  b: Model,
+) {
   return (
     a.providerID === b.providerID &&
     a.id === b.id &&

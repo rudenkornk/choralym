@@ -35,7 +35,7 @@ export async function runScript(
     input,
     JSON.stringify(context(state, node, root, area, visit, runID, attempt)),
   );
-  const child = spawn(command, args, {
+  const child = spawn(command!, args, {
     cwd: node.workspace === "none" ? area.link : root,
     detached: true,
     env: { ...process.env, WORKFLOW_CONTEXT: input, WORKFLOW_RESULT: output },

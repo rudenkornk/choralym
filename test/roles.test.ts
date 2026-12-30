@@ -56,19 +56,19 @@ function fixture(t: TestContext) {
 test("native agents require no plugin entry; settings replace rather than merge", (t) => {
   const { resolve } = fixture(t);
   const { agents, scope } = resolve(["reader", "writer"]);
-  assert.equal(agents.reader.model.id, "native");
-  assert.equal(agents.writer.model.variant, "medium");
-  assert.equal(agents.writer.tab, true);
-  assert.equal(scope.helpers.explore.model?.id, "strong-fast");
+  assert.equal(agents.reader!.model.id, "native");
+  assert.equal(agents.writer!.model.variant, "medium");
+  assert.equal(agents.writer!.tab, true);
+  assert.equal(scope.helpers.explore!.model?.id, "strong-fast");
   assert.equal(agentID(scope, "writer"), "writer");
-  const reset = resolve(["writer"], { writer: {} }).agents.writer;
+  const reset = resolve(["writer"], { writer: {} }).agents.writer!;
   assert.equal(reset.model.id, "native");
   assert.equal(reset.persistent, false);
   assert.deepEqual(reset.policy, []);
   assert.throws(() => resolve(["explore"]), /only run as a subagent/);
   assert.throws(() => resolve(["build"]), /requires/);
   assert.equal(
-    resolve(["build"], { build: { model_profile: "strong" } }).agents.build
+    resolve(["build"], { build: { model_profile: "strong" } }).agents.build!
       .model.id,
     "strong-fast",
   );
@@ -89,17 +89,17 @@ Check the facts.`,
   );
   put("team/check", `---\nmode: subagent\n---\nCheck.`);
   const { agents, scope } = resolve(["writer"]);
-  assert.equal(agents.writer.model.id, "local");
-  assert.equal(agents.writer.interactive, false);
-  assert.deepEqual(agents.writer.policy, scope.locals.writer.permissions);
-  assert.deepEqual(scope.helpers.writer.policy, agents.writer.policy);
+  assert.equal(agents.writer!.model.id, "local");
+  assert.equal(agents.writer!.interactive, false);
+  assert.deepEqual(agents.writer!.policy, scope.locals.writer!.permissions);
+  assert.deepEqual(scope.helpers.writer!.policy, agents.writer!.policy);
   assert.equal(
-    scope.locals.writer.permissions[0].resource,
+    scope.locals.writer!.permissions[0]?.resource,
     join(homedir(), "local/*"),
   );
   assert.ok(scope.helpers["team/check"]);
   put("team/review", "---\nmodel: openai/new\n---\nChanged.");
-  assert.equal(scope.locals.writer.system, "Check the facts.");
+  assert.equal(scope.locals.writer!.system, "Check the facts.");
   assert.notEqual(
     agentID(scope, "writer"),
     agentID(resolve([]).scope, "writer"),

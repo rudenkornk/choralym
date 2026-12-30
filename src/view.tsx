@@ -141,7 +141,8 @@ export async function inspect(ctx: Context, run: Snapshot, node?: string) {
           options: visits
             .map((value, i) => ({
               title: `${i + 1}. ${value.node}${value.worktree ? ` @ ${value.worktree}` : ""}`,
-              description: value.usage && summary(value.usage).split("\n")[0],
+              description:
+                (value.usage && summary(value.usage).split("\n")[0]) ?? "",
               footer: value.error
                 ? "failed"
                 : `${value.label ?? value.route ?? ""}${value.warnings?.length ? ` ⚠ ${value.warnings.length}` : ""}`,
@@ -179,6 +180,7 @@ export async function inspect(ctx: Context, run: Snapshot, node?: string) {
         });
       if (selected !== "session") {
         const call = visit.consultations[Number(selected)];
+        if (!call) return;
         await ctx.ui.dialog.alert({
           title: `${visit.node} → ${call.agent}`,
           message: `${call.message}\n\n${call.error ?? call.reply ?? "Waiting for a reply…"}`,
@@ -212,12 +214,12 @@ export async function sessions(ctx: Context, run: Snapshot, name?: string) {
     return ctx.ui.toast.show({ message: "No sessions yet." });
   const sessionID =
     entries.length === 1
-      ? entries[0][0]
+      ? entries[0]![0]
       : await ctx.ui.dialog.select({
           title: `${runLabel(run)} · Sessions`,
           options: entries.map(([value, agent], i) => ({
             title: `${i + 1}. ${agent}`,
-            footer: sessionTree(run, value),
+            footer: sessionTree(run, value) ?? "",
             value,
           })),
         });

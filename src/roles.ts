@@ -30,12 +30,12 @@ const selector = z
   .string()
   .regex(/^[^/\s]+\/[^\s#]+(?:#[^\s#]+)?$/)
   .transform((value) => {
-    const [model, variant] = value.split("#");
+    const [model = "", variant] = value.split("#");
     const slash = model.indexOf("/");
     return {
       providerID: model.slice(0, slash),
       id: model.slice(slash + 1),
-      variant,
+      ...(variant && { variant }),
     };
   });
 const model = z.union([
@@ -49,7 +49,7 @@ const model = z.union([
     .transform(({ providerID, model, variant }) => ({
       providerID,
       id: model,
-      variant,
+      ...(variant && { variant }),
     })),
 ]);
 export type Model = { providerID: string; id: string; variant?: string };
@@ -84,7 +84,7 @@ function markdown(path: string, id: string) {
     throw new Error(`Unclosed frontmatter: ${path}`);
   const block = header?.index === 0 ? header : undefined;
   const { name = agentName.parse(id), ...agent } = frontmatter.parse(
-    block ? (parse(block[1], { maxAliasCount: 0 }) ?? {}) : {},
+    block ? (parse(block[1]!, { maxAliasCount: 0 }) ?? {}) : {},
   );
   return { name, ...agent, system: text.slice(block?.[0].length ?? 0).trim() };
 }
@@ -104,10 +104,10 @@ function definitions(dir: string) {
 
 export type Native = {
   id: string;
-  description?: string;
-  color?: string;
+  description?: string | undefined;
+  color?: string | undefined;
   mode: "primary" | "subagent" | "all";
-  model?: Model;
+  model?: Model | undefined;
   hidden?: boolean;
 };
 export const roleDefaults = z.strictObject({
@@ -115,12 +115,12 @@ export const roleDefaults = z.strictObject({
   agents: settings.optional(),
 });
 type Settings = z.infer<typeof settings>;
-export type Assignment = { agent: string; consult?: string[] };
+export type Assignment = { agent: string; consult?: string[] | undefined };
 type Helper = {
-  model?: Model;
+  model?: Model | undefined;
   policy: Policy;
-  globalInstructions?: boolean;
-  localInstructions?: boolean;
+  globalInstructions?: boolean | undefined;
+  localInstructions?: boolean | undefined;
 };
 export type Scope = {
   prefix: string;
@@ -174,14 +174,14 @@ export function resolveRoles(
     string,
     {
       name: string;
-      description?: string;
-      color?: string;
+      description?: string | undefined;
+      color?: string | undefined;
       model: Model;
       policy: Policy;
       globalInstructions: boolean;
       localInstructions: boolean;
       persistent: boolean;
-      budget?: z.infer<typeof budget>;
+      budget?: z.infer<typeof budget> | undefined;
       interactive: boolean;
       tab: boolean;
     }

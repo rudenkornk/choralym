@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { lstatSync, realpathSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import {
@@ -95,7 +96,9 @@ export function workspaceGuard(
     );
   }
   const writable = targets(possible);
-  const unconditional = targets(required.filter((key) => specs[key].path));
+  const unconditional = targets(
+    required.filter((key) => lookup(specs, key).path),
+  );
   const ordered = [...paths].sort((a, b) => b.length - a.length);
   function canEdit(path: string) {
     const owner = ordered.find((p) => contains(p, path));
@@ -128,8 +131,8 @@ export function workspaceGuard(
     for (const key of keys) {
       const value = values[key];
       if (
-        specs[key].storage !== "workspace" ||
-        specs[key].path ||
+        lookup(specs, key).storage !== "workspace" ||
+        lookup(specs, key).path ||
         !value ||
         typeof value !== "object" ||
         !("path" in value) ||

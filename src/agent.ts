@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { render, sender } from "./context.ts";
@@ -33,7 +34,7 @@ function instructions(n: Agent, s: State, area: Area) {
   const handoff = s.handoff;
   const message = incoming(s);
   const outputs = Object.keys(area.outputs).filter((k) => {
-    const d = s.workflow.artifacts[k];
+    const d = lookup(s.workflow.artifacts, k);
     if (d.storage === "workspace") return !d.path;
     return (
       d.storage === "inline" &&
@@ -78,7 +79,7 @@ export async function runAgent(
   protection: { verify: () => void; canEdit: (path: string) => boolean },
   meter?: Meter,
 ) {
-  const role = s.workflow.agents[n.agent];
+  const role = lookup(s.workflow.agents, n.agent);
   const task = render(n.prompt, s, root, area);
   const contract = instructions(n, s, area);
   const pool = sessionPool(s);
@@ -155,7 +156,7 @@ export async function runAgent(
           );
         if (marker && !block) throw Error("Malformed workflow trailer");
         const result = {
-          ...metadata.parse(block ? JSON.parse(block[1]) : {}),
+          ...metadata.parse(block ? JSON.parse(block[1]!) : {}),
           message: body,
         };
         select(n, result);

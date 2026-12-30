@@ -85,7 +85,7 @@ test("repair only the invalid result and keep each role's history separate", asy
     );
   };
   assert.deepEqual(await run("writer"), { route: "ok", message: "done" });
-  assert.doesNotMatch(prompts[1], /write it/);
+  assert.doesNotMatch(prompts[1]!, /write it/);
   await run("reader");
   await run("writer");
   await run("reader");

@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { readFileSync, statSync } from "node:fs";
 import type { Action } from "./definition.ts";
 import {
@@ -16,10 +17,10 @@ export function sender(s: State) {
   return from?.human ? "User" : (from?.agent ?? from?.node);
 }
 export function render(template: string, s: State, root: string, area?: Area) {
-  const n = s.workflow.nodes[s.current];
+  const n = lookup(s.workflow.nodes, s.current);
   const allowed = n.inputs.map(inputName);
   return template.replace(/\$\{([\w.-]+)\}/g, (_, ref: string) => {
-    const [k] = ref.split(".");
+    const [k = ""] = ref.split(".");
     const builtins: Record<string, unknown> = {
       workflow_dir: s.workflow.directory,
       artifacts_dir: area?.link,
@@ -31,6 +32,7 @@ export function render(template: string, s: State, root: string, area?: Area) {
     if (Object.hasOwn(builtins, ref) && builtins[ref] !== undefined)
       return print(builtins[ref]);
     const spec = s.workflow.artifacts[k];
+    if (!spec) throw Error(`Missing workflow value: ${ref}`);
     const binding = allowed.includes(k) ? s.bindings[k] : undefined;
     if (binding?.revision) {
       const field = ref.slice(k.length + 1);

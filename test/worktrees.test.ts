@@ -60,9 +60,9 @@ test("the bundled example inspects a commit before explicitly integrating it int
   const gate = await driver.execute({ action: "start", workflow });
   assert.ok(gate?.status === "waiting", JSON.stringify(gate));
   assert.equal(gate.history.at(-1)?.output, "Ready for review\n");
-  assert.equal(gate.revisions.inspection, undefined);
+  assert.equal(gate.revisions.inspection!, undefined);
   assert.equal(
-    git(gate.worktrees.inspection, "rev-parse", "HEAD"),
+    git(gate.worktrees.inspection!, "rev-parse", "HEAD"),
     git(root, "rev-parse", "HEAD"),
   );
   const result = await driver.execute({
@@ -76,7 +76,7 @@ test("the bundled example inspects a commit before explicitly integrating it int
     git(
       root,
       "show",
-      `${result!.revisions.inspection.revision.commit}:project/choralym-example.txt`,
+      `${result!.revisions.inspection!.revision.commit}:project/choralym-example.txt`,
     ),
     "Ready for review",
   );
@@ -105,7 +105,7 @@ nodes:
   assert.deepEqual(result?.published, {});
   assert.deepEqual(Object.keys(result!.worktrees), ["dev"]);
   assert.equal(
-    readFileSync(join(result!.worktrees.dev, "file"), "utf8"),
+    readFileSync(join(result!.worktrees.dev!, "file"), "utf8"),
     "partial\n",
   );
 });
@@ -179,8 +179,8 @@ node -e 'const {workspace,inputs}=JSON.parse(require("fs").readFileSync(process.
   const create = () => runner(root, {} as Sessions, dir);
   const first = await create().execute({ action: "start", workflow });
   assert.ok(first.status === "waiting");
-  writeFileSync(join(first.worktrees.dev, "file"), "live\n");
-  rmSync(join(first.worktrees.dev, "out/copy"));
+  writeFileSync(join(first.worktrees.dev!, "file"), "live\n");
+  rmSync(join(first.worktrees.dev!, "out/copy"));
   const gate = await create().execute({
     action: "answer",
     id: first.id,
@@ -191,8 +191,8 @@ node -e 'const {workspace,inputs}=JSON.parse(require("fs").readFileSync(process.
   assert.equal(gate.message, "live\n");
   const files = store(root, dir);
   const saved = files.read(gate.id)!;
-  assert.equal(saved.bindings.dev.version, 1);
-  assert.equal(saved.bindings.check, undefined);
+  assert.equal(saved.bindings.dev!.version, 1);
+  assert.equal(saved.bindings.check!, undefined);
   await assert.rejects(
     create().execute({
       action: "cleanup",
@@ -211,22 +211,26 @@ node -e 'const {workspace,inputs}=JSON.parse(require("fs").readFileSync(process.
   });
   assert.equal(result?.status, "success", JSON.stringify(result));
   assert.equal(readFileSync(join(root, "file"), "utf8"), "later");
-  assert.equal(files.read(gate.id)!.bindings.check.version, 1);
-  assert.equal(result!.revisions.dev.version, 1);
+  assert.equal(files.read(gate.id)!.bindings.check!.version, 1);
+  assert.equal(result!.revisions.dev!.version, 1);
   for (const path of Object.values(result!.worktrees)) {
     git(path, "restore", "file", "out/extra");
     rmSync(join(path, "out/copy"), { force: true });
   }
-  rmSync(join(result!.worktrees.dev, "seed"));
+  rmSync(join(result!.worktrees.dev!, "seed"));
   const cleaned = await create().execute({
     action: "cleanup",
     id: gate.id,
     revision: result!.revision,
   });
   assert.deepEqual(cleaned?.worktrees, {});
-  assert.equal(readFileSync(cleaned!.published.file, "utf8"), "snapshot\n");
+  assert.equal(readFileSync(cleaned!.published.file!, "utf8"), "snapshot\n");
   assert.equal(
-    git(root, "show", `${cleaned!.revisions.dev.revision.commit}:project/file`),
+    git(
+      root,
+      "show",
+      `${cleaned!.revisions.dev!.revision.commit}:project/file`,
+    ),
     "seed",
   );
 });
@@ -253,10 +257,10 @@ test("pin the launch commit, recover a dirty checkout and publish only HEAD", as
     await driver.open(JSON.parse(JSON.stringify(state)), "base"),
     path,
   );
-  assert.deepEqual(await driver.publish("base", state.trees.base), state.base);
+  assert.deepEqual(await driver.publish("base", state.trees.base!), state.base);
   await assert.rejects(driver.remove(state, "base"), /modified|untracked/i);
   git(path, "commit", "-qam", "test: publish the draft");
-  const next = await driver.publish("base", state.trees.base);
+  const next = await driver.publish("base", state.trees.base!);
   assert.notDeepEqual(next, state.base);
   const other = await driver.open(state, "other");
   assert.equal(git(other, "show", `${next.commit}:project/file`), "draft");

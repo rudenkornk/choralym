@@ -1,11 +1,21 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { z } from "zod";
 
 const op = process.argv[2];
-const { root, run_id, name, state_dir, path, base } = JSON.parse(
-  readFileSync(0, "utf8"),
-);
+const { root, run_id, name, state_dir, path, base } = z
+  .object({
+    root: z.string(),
+    run_id: z.string(),
+    name: z.string().regex(/^(?:\$root|[a-zA-Z][\w-]*)$/),
+    state_dir: z.string(),
+    path: z.string().optional(),
+    base: z.object({ commit: z.string() }).optional(),
+  })
+  .parse(JSON.parse(readFileSync(0, "utf8")));
+/** @param {string} cwd
+ * @param {...string} args */
 function git(cwd, ...args) {
   return execFileSync("git", args, {
     cwd,
@@ -27,7 +37,7 @@ function run() {
   const create = !existsSync(checkout);
   if (create) {
     if (op === "remove") return;
-    if (path || op !== "get_or_create")
+    if (path || op !== "get_or_create" || !base)
       throw Error(`Missing worktree: ${checkout}`);
     git(root, "worktree", "add", "--detach", checkout, base.commit);
   }
@@ -71,6 +81,6 @@ try {
   const result = run();
   if (result) console.log(JSON.stringify(result));
 } catch (error) {
-  console.error(error.message);
+  console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 }

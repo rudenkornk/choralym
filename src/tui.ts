@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui";
 import { TextRenderable } from "@opentui/core";
+import { lookup } from "./lookup.ts";
 import { api, type Command } from "./rpc.ts";
 import { permissionName, resources } from "./permissions.ts";
 import {
@@ -182,7 +183,7 @@ async function extension(
   state: Extract<Snapshot, { status: "budget" }>,
 ) {
   const { metric, scope } = state.block;
-  const { used, limits } = state.accounts[scope];
+  const { used, limits } = lookup(state.accounts, scope);
   const cap = limits[metric]!;
   const choice = await ctx.ui.dialog.select({
     title: `${state.message} · ${quantity(metric, used[metric])}/${quantity(metric, cap)}`,
@@ -240,7 +241,7 @@ async function run(
       return state;
     return send({ action: "resume", id: state.id, revision: state.revision });
   }
-  const [verb, args, extra] = input.trim().split(/\s+/);
+  const [verb = "", args, extra] = input.trim().split(/\s+/);
   if (extra || (args && verb !== "validate" && verb !== "new"))
     throw Error(
       "Usage: /choralym [name], /choralym new [name] or /choralym validate <name>",
@@ -256,7 +257,7 @@ async function run(
       title: "Tool permissions · resource",
       options: ids.map((id) => {
         const action = permissionName(id);
-        const resource = resources.get(action);
+        const resource = resources.get(action) ?? "";
         return {
           title: id,
           footer:
@@ -307,9 +308,9 @@ async function run(
       : ["resume", "pause", "cancel"].includes(verb)
         ? runs.filter(unfinished)
         : runs;
-  if (!owner && !candidates.length)
-    return dialog.alert({ title, message: "No matching workflow runs here." });
   let state = (owner && runs.find((s) => s.id === owner.id)) || candidates[0];
+  if (!state)
+    return dialog.alert({ title, message: "No matching workflow runs here." });
   if (!owner && candidates.length > 1) {
     const selected = await dialog.select({
       title: "Select workflow run",
@@ -467,10 +468,13 @@ export default Plugin.define({
               typeof result.route === "string" &&
               Object.keys(result).length === 1
             )
-              return new TextRenderable(ctx.renderer, {
-                content: `→ Workflow · ${run.history.findLast((v) => v.sessionID === route.sessionID && v.route === result.route)?.label ?? result.route}`,
-                fg: ctx.theme.text.muted,
-              });
+              return new TextRenderable(
+                ctx.renderer as ConstructorParameters<typeof TextRenderable>[0],
+                {
+                  content: `→ Workflow · ${run.history.findLast((v) => v.sessionID === route.sessionID && v.route === result.route)?.label ?? result.route}`,
+                  fg: ctx.theme.text.muted,
+                },
+              );
           } catch {}
         }
         return render.defaultRender();

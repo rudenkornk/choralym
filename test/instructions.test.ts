@@ -44,7 +44,7 @@ test("select global and local files independently within OpenCode's instruction 
       } as unknown as SessionRequest;
       filter(request, { globalInstructions, localInstructions });
       assert.equal(
-        request.system[0].text,
+        request.system[0]?.text,
         [
           "skills",
           ...(globalInstructions ? [global] : []),

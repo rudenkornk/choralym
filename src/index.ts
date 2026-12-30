@@ -45,6 +45,7 @@ function pending(id: string) {
     const gate = entry.runner.pending(id);
     if (gate) return gate;
   }
+  return undefined;
 }
 
 export default Plugin.define({

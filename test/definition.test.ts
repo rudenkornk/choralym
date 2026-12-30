@@ -43,7 +43,7 @@ worktree_drivers:
     directories: ["~/project/**"]`,
   );
   const defaults = loadSettings(config);
-  assert.deepEqual(defaults.worktree_drivers?.external.command, [
+  assert.deepEqual(defaults.worktree_drivers?.external?.command, [
     "custom-driver",
   ]);
   writeFileSync(
@@ -58,10 +58,10 @@ worktree_drivers:
       "test",
       loadSettings(config),
       [{ id: "reviewer", mode: "primary" }],
-    ).agents.reviewer;
+    ).agents.reviewer!;
   const first = review();
   assert.equal(first.model.variant, "low");
-  assert.equal(first.policy[0].effect, "deny");
+  assert.equal(first.policy[0]!.effect, "deny");
   writeFileSync(
     file,
     "agents: {reviewer: {model_profile: strong}}\nmodel_profiles: {strong: openai/new#high}",
@@ -148,10 +148,10 @@ nodes:
     "local:other",
     "local:review",
   ]);
-  assert.equal(workflow.agents.checker.model.variant, "high");
-  assert.deepEqual(workflow.agents.checker.policy, []);
-  assert.equal(workflow.agents.checker.globalInstructions, false);
-  assert.equal(workflow.agents.checker.localInstructions, true);
+  assert.equal(workflow.agents.checker!.model.variant, "high");
+  assert.deepEqual(workflow.agents.checker!.policy, []);
+  assert.equal(workflow.agents.checker!.globalInstructions, false);
+  assert.equal(workflow.agents.checker!.localInstructions, true);
   writeFileSync(
     join(dir, "agents/checker.md"),
     `---
@@ -164,7 +164,7 @@ Check facts.`,
   limited:
     rules: [{ action: shell, resource: "*", effect: deny }]
 ${yaml.replace("persistent: true", "permissions: {rules: [{action: edit, resource: '*', effect: deny}]}").replace("routes:", "permissions: {preset: limited}, routes:")}`);
-  const inspect = overridden.nodes.inspect;
+  const inspect = overridden.nodes.inspect!;
   assert.ok("agent" in inspect);
   assert.deepEqual(
     inspect.policy.map((rule) => rule.action),
@@ -172,7 +172,7 @@ ${yaml.replace("persistent: true", "permissions: {rules: [{action: edit, resourc
   );
   assert.throws(() => loadWorkflow(discover(), "review"), /profile/);
   const contact = (settings: string) =>
-    load(yaml.replace("persistent: true", settings)).agents.checker;
+    load(yaml.replace("persistent: true", settings)).agents.checker!;
   assert.equal(contact("interactive: true").tab, true);
   assert.equal(contact("interactive: true, tab: false").tab, false);
   assert.equal(contact("tab: true").interactive, false);
@@ -185,7 +185,7 @@ ${yaml.replace("persistent: true", "permissions: {rules: [{action: edit, resourc
     "---\nmode: subagent\n---\nHelp.",
   );
   const consult = yaml.replace("persistent: true", "consult: [editor]");
-  assert.equal(load(consult).agents.editor.model.id, "test");
+  assert.equal(load(consult).agents.editor!.model.id, "test");
   assert.deepEqual(
     Object.keys(
       load(consult.replace("routes:", "consult: [], routes:")).agents,

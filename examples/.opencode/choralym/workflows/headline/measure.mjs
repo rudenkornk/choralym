@@ -1,4 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
+if (!process.env.WORKFLOW_CONTEXT || !process.env.WORKFLOW_RESULT)
+  throw Error("Missing workflow environment");
+/** @type {{inputs:{headline:{path:string}}}} */
 const { inputs } = JSON.parse(
   readFileSync(process.env.WORKFLOW_CONTEXT, "utf8"),
 );

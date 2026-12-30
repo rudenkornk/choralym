@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFileSync } from "node:child_process";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
+import type { Run } from "../../src/store.ts";
+import type { definition } from "../../src/graph.ts";
+import type { z } from "zod";
 import { once } from "node:events";
 import { text } from "node:stream/consumers";
 import { setTimeout as delay } from "node:timers/promises";
@@ -21,12 +24,27 @@ import {
 const plugin =
   process.env.WORKFLOW_PLUGIN ?? resolve(import.meta.dirname, "../..");
 const provider = join(import.meta.dirname, "provider");
-const interfaces = JSON.parse(execFileSync("ip", ["-j", "link"]));
+type Message = { role: string; content: string };
+type RequestBody = {
+  messages: Message[];
+  tools: { function: { name: string } }[];
+};
+type Exchange = RequestBody & { stage: string; session: string };
+type Flow = z.input<typeof definition>;
+type Task = Extract<Flow["nodes"][string], { agent: string }> & {
+  routes: { next: string };
+  outputs: string[];
+};
+type Agents = NonNullable<Flow["agents"]>;
+
+const interfaces = JSON.parse(
+  execFileSync("ip", ["-j", "link"], { encoding: "utf8" }),
+) as { ifname: string; flags: string[] }[];
 assert.deepEqual(
   interfaces.map((i) => i.ifname),
   ["lo"],
 );
-if (!interfaces[0].flags.includes("UP"))
+if (!interfaces[0]?.flags.includes("UP"))
   execFileSync("ip", ["link", "set", "lo", "up"]);
 const summary = `## Objective
 - Report marker.
@@ -48,9 +66,13 @@ const summary = `## Objective
 ## Important Context
 - The marker is EMERALD.`;
 
-function stream(res, delta, tokens) {
+function stream(
+  res: ServerResponse,
+  delta: ReturnType<typeof respond>,
+  tokens: number,
+) {
   res.writeHead(200, { "content-type": "text/event-stream" });
-  function chunk(delta, finish_reason = null) {
+  function chunk(delta: object, finish_reason: string | null = null) {
     const usage = finish_reason
       ? {
           prompt_tokens: tokens,
@@ -64,10 +86,10 @@ function stream(res, delta, tokens) {
   }
   chunk({ role: "assistant" });
   chunk(delta);
-  chunk({}, delta.tool_calls ? "tool_calls" : "stop");
+  chunk({}, "tool_calls" in delta ? "tool_calls" : "stop");
   res.end("data: [DONE]\n\n");
 }
-function call(name, args) {
+function call(name: string, args: object) {
   return {
     tool_calls: [
       {
@@ -79,9 +101,9 @@ function call(name, args) {
     ],
   };
 }
-function respond(scenario, stage, messages) {
+function respond(scenario: string, stage: string, messages: Message[]) {
   const history = JSON.stringify(messages.filter((m) => m.role !== "system"));
-  const last = messages.at(-1).content;
+  const last = messages.at(-1)!.content;
   if (stage === "compaction") return { content: summary };
   if (stage === "title") return { content: "Test" };
   if (scenario === "protect") {
@@ -89,9 +111,9 @@ function respond(scenario, stage, messages) {
     const manifest = messages.find(
       (m) => m.role === "system" && m.content.includes("Artifact root:"),
     );
-    const base = manifest.content.match(
+    const base = manifest!.content.match(
       /Artifact root: (.+?)\. Use the provided/,
-    )[1];
+    )![1];
     const path = [
       "blocked.txt",
       `${base}/private.md`,
@@ -237,14 +259,24 @@ for (const fixture of [
         scenario === "global"
           ? join(cfg, "choralym/workflows/test")
           : join(root, ".opencode/choralym/workflows/test");
-    const events = [];
+    const events: Exchange[] = [];
     const notice = "This workflow sets the agent and model.";
-    const read = (path) => readFileSync(path, "utf8");
-    const tm = (...args) =>
+    const read = (path: string) => readFileSync(path, "utf8");
+    function savedRun(path = checkpoint()) {
+      const run = JSON.parse(read(path)) as Run;
+      assert.ok(run.usage);
+      return { ...run, usage: run.usage, history: run.history ?? [] };
+    }
+    function output(run: Run, key: string) {
+      const path = run.bindings[key]?.path;
+      assert.ok(path, `Missing ${key} output`);
+      return read(path);
+    }
+    const tm = (...args: string[]) =>
       execFileSync("tmux", ["-S", join(dir, "socket"), ...args], {
         encoding: "utf8",
       });
-    async function screen(phrase, visible = true) {
+    async function screen(phrase: string, visible = true) {
       let content;
       for (let n = 0; n < 150; n++) {
         content = tm("capture-pane", "-p");
@@ -258,7 +290,7 @@ for (const fixture of [
     }
     function checkpoints() {
       const base = join(dir, ".local/state/choralym");
-      const project = join(base, readdirSync(base)[0]);
+      const project = join(base, readdirSync(base)[0]!);
       return readdirSync(project).map((id) =>
         join(project, id, "checkpoint.json"),
       );
@@ -266,21 +298,21 @@ for (const fixture of [
     function checkpoint() {
       const paths = checkpoints();
       assert.equal(paths.length, 1);
-      return paths[0];
+      return paths[0]!;
     }
-    let pending;
-    const assigned = Promise.withResolvers();
-    const consulted = Promise.withResolvers();
+    let pending: string | undefined;
+    const assigned = Promise.withResolvers<void>();
+    const consulted = Promise.withResolvers<void>();
     t.after(() => {
       assigned.resolve();
       consulted.resolve();
     });
     const server = createServer(async (req, res) => {
-      const { messages, tools } = JSON.parse(await text(req));
-      const stage = req.headers["x-stage"];
+      const { messages, tools } = JSON.parse(await text(req)) as RequestBody;
+      const stage = String(req.headers["x-stage"]);
       events.push({
         stage,
-        session: req.headers["x-session"],
+        session: String(req.headers["x-session"]),
         messages,
         tools,
       });
@@ -304,7 +336,9 @@ for (const fixture of [
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const endpoint = `http://127.0.0.1:${server.address().port}/v1`;
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const endpoint = `http://127.0.0.1:${address.port}/v1`;
     t.after(() => {
       try {
         tm("kill-server");
@@ -385,7 +419,7 @@ for (const fixture of [
       join(wf, "schema.ts"),
       'import {z} from "zod"; export default z.string().refine(s=>s==="ALPHA")',
     );
-    const nodes = {
+    const nodes: Flow["nodes"] & { task: Task } = {
       task: {
         agent: "developer",
         prompt: "task.md",
@@ -393,7 +427,10 @@ for (const fixture of [
         routes: { next: "$success" },
       },
     };
-    const graph = {
+    const graph: Flow & {
+      agents: Agents & { developer: Agents[string] };
+      artifacts: NonNullable<Flow["artifacts"]>;
+    } = {
       start: "task",
       agents: { developer: { persistent: true } },
       artifacts: { answer: "text" },
@@ -483,7 +520,7 @@ for (const fixture of [
       graph.artifacts.comment = "text";
     }
     if (isolated || scenario === "worktrees") {
-      const git = (...args) =>
+      const git = (...args: string[]) =>
         execFileSync(
           "git",
           [
@@ -554,7 +591,7 @@ for (const fixture of [
       mkdirSync(join(cfg, "choralym/workflows"), { recursive: true });
       symlinkSync(wf, join(cfg, "choralym/workflows/other"));
     }
-    async function launch(cmd) {
+    async function launch(cmd: string) {
       tm(
         "-f",
         "/dev/null",
@@ -589,7 +626,7 @@ for (const fixture of [
       }
       await command(cmd);
     }
-    async function command(cmd) {
+    async function command(cmd: string) {
       tm("send-keys", cmd);
       if (cmd === "/choralym") {
         await screen("/choralym Manage workflows");
@@ -624,11 +661,11 @@ for (const fixture of [
     if (scenario.startsWith("budget")) {
       await screen("Budget exhausted");
       assert.equal(events.length, 1);
-      assert.match(JSON.stringify(events[0].messages), /200 weighted tokens/);
-      assert.doesNotMatch(JSON.stringify(events[0].messages), /unlimited/i);
-      const before = JSON.parse(read(checkpoint()));
+      assert.match(JSON.stringify(events[0]!.messages), /200 weighted tokens/);
+      assert.doesNotMatch(JSON.stringify(events[0]!.messages), /unlimited/i);
+      const before = savedRun();
       assert.deepEqual(before.block, { scope: "node:task", metric: "tokens" });
-      assert.equal(before.usage.accounts.workflow.used.tokens, 210);
+      assert.equal(before.usage.accounts.workflow!.used.tokens, 210);
       if (scenario === "budget-cancel") {
         await command("/choralym cancel");
         await screen("local:test: cancelled");
@@ -646,13 +683,13 @@ for (const fixture of [
         tm("send-keys", "Enter");
       }
       await screen("local:test: success");
-      const after = JSON.parse(read(checkpoint()));
-      assert.equal(after.usage.accounts["node:task"].limits.tokens, 260);
-      assert.equal(after.usage.accounts.workflow.used.visits, 1);
-      assert.equal(after.usage.accounts.workflow.used.tokens, 420);
+      const after = savedRun();
+      assert.equal(after.usage.accounts["node:task"]!.limits.tokens, 260);
+      assert.equal(after.usage.accounts.workflow!.used.visits, 1);
+      assert.equal(after.usage.accounts.workflow!.used.tokens, 420);
       assert.equal(events.length, 2);
-      assert.equal(events[0].session, events[1].session);
-      assert.equal(read(after.bindings.answer.path), "EMERALD");
+      assert.equal(events[0]!.session, events[1]!.session);
+      assert.equal(output(after, "answer"), "EMERALD");
       tm("send-keys", "Enter");
       await screen("local:test: success", false);
       await command("/choralym status");
@@ -661,18 +698,21 @@ for (const fixture of [
     }
     if (scenario === "worktrees") {
       await screen("1. Accept");
-      const old = JSON.parse(read(checkpoint()));
-      assert.equal(read(old.bindings.answer.path), "LIME");
+      const old = savedRun();
+      assert.equal(output(old, "answer"), "LIME");
       tm("kill-server");
       await launch("/choralym");
       await screen("1. Accept");
       tm("send-keys", "1", "Enter");
       await screen("local:test: success");
-      const run = JSON.parse(read(checkpoint()));
-      assert.equal(read(run.bindings.checked.path), "SAPPHIRE");
-      assert.equal(read(run.bindings.final.path), "RESUMED");
-      assert.equal(events.at(-1).session, old.worktreeSessions.dev.developer);
-      assert.notEqual(events[2].session, events[0].session);
+      const run = savedRun();
+      assert.equal(output(run, "checked"), "SAPPHIRE");
+      assert.equal(output(run, "final"), "RESUMED");
+      assert.equal(
+        events.at(-1)!.session,
+        old.worktreeSessions?.dev?.developer,
+      );
+      assert.notEqual(events[2]!.session, events[0]!.session);
       assert.equal(events.length, 6);
       assert.equal(read(join(root, "marker.txt")), "EMERALD");
       return;
@@ -689,7 +729,7 @@ for (const fixture of [
       const question = "1. proceed";
       await screen(question);
       const firstPath = checkpoint();
-      const first = JSON.parse(read(firstPath));
+      const first = savedRun(firstPath);
       const short = first.id.slice(0, 8);
       tm("send-keys", "Escape");
       await screen(question, false);
@@ -701,7 +741,7 @@ for (const fixture of [
       await command("/choralym new test");
       await screen(question);
       const secondPath = checkpoints().find((path) => path !== firstPath);
-      const second = JSON.parse(read(secondPath));
+      const second = savedRun(secondPath);
       assert.notEqual(first.sessions.developer, second.sessions.developer);
       tm("kill-server");
       await launch("/choralym");
@@ -717,7 +757,7 @@ for (const fixture of [
       await screen(question);
       tm("send-keys", "2", "Enter");
       await screen(`local:test: failure #${short}`);
-      assert.deepEqual(JSON.parse(read(secondPath)), second);
+      assert.deepEqual(savedRun(secondPath), second);
       tm("send-keys", "Enter");
       await screen("local:test: failure", false);
       await command("/choralym test");
@@ -740,10 +780,10 @@ for (const fixture of [
       await screen("Developer · Scripted · Consultation");
       await command("/choralym pause");
       await screen("local:test: paused");
-      const saved = JSON.parse(read(checkpoint()));
+      const saved = savedRun();
       assert.ok(saved.paused && saved.pending);
       assert.equal(saved.current, "review");
-      assert.ok(saved.history[1].consultations[0].error);
+      assert.ok(saved.history[1]?.consultations?.[0]?.error);
       assert.equal(events.length, 3);
       tm("send-keys", "Enter");
       await screen("local:test: paused", false);
@@ -760,22 +800,19 @@ for (const fixture of [
       await command("/choralym pause");
       await screen("local:test: paused");
       assigned.resolve();
-      const saved = JSON.parse(read(checkpoint()));
+      const saved = savedRun();
       assert.ok(saved.paused && saved.pending);
       tm("kill-server");
       await launch("/choralym test");
       await screen("local:test: paused");
-      assert.deepEqual(JSON.parse(read(checkpoint())), saved);
+      assert.deepEqual(savedRun(), saved);
       tm("send-keys", "Enter");
       await screen("local:test: paused", false);
       await command("/choralym resume");
       await screen("Retry task?");
       tm("send-keys", "Enter");
       await screen("local:test: success");
-      assert.equal(
-        JSON.parse(read(checkpoint())).sessions.developer,
-        saved.sessions.developer,
-      );
+      assert.equal(savedRun().sessions.developer, saved.sessions.developer);
       return;
     }
     if (scenario === "consult") {
@@ -791,12 +828,12 @@ for (const fixture of [
       tm("resize-window", "-x", "146");
       consulted.resolve();
       await screen("Budget exhausted");
-      const suspended = JSON.parse(read(checkpoint()));
+      const suspended = savedRun();
       assert.deepEqual(suspended.block, {
         scope: "agent:designer",
         metric: "consultations",
       });
-      assert.equal(suspended.history[1].consultations.length, 1);
+      assert.equal(suspended.history[1]?.consultations?.length, 1);
       await command("/choralym resume");
       await screen("Extend to 2");
       tm("send-keys", "Enter");
@@ -817,7 +854,7 @@ for (const fixture of [
       const label = isolated ? "Designer @ dev" : "Designer";
       tm("send-keys", "/choralym resume", "Enter");
       await screen("3. Type your own answer");
-      const revision = JSON.parse(read(checkpoint())).revision;
+      const revision = savedRun().revision;
       tm("send-keys", "3", "Enter");
       await screen("esc close");
       tm("send-keys", "approve", "Enter");
@@ -832,7 +869,7 @@ for (const fixture of [
       await screen(` ${label} · Scripted · Discussion`);
       tm("send-keys", "/choralym resume", "Enter");
       await screen("3. Type your own answer");
-      assert.equal(JSON.parse(read(checkpoint())).revision, revision);
+      assert.equal(savedRun().revision, revision);
       tm("send-keys", "2", "Enter");
       await screen("Answer required");
       tm("send-keys", "Revise the draft", "Enter", "Enter");
@@ -842,6 +879,7 @@ for (const fixture of [
     );
     if (scenario === "replay") {
       tm("kill-server");
+      assert.ok(pending);
       writeFileSync(checkpoint(), pending);
       await launch("/choralym resume");
       await screen("Retry task?");
@@ -849,8 +887,8 @@ for (const fixture of [
       await screen("local:test: success");
       assert.equal(events.length, 1);
     }
-    const run = JSON.parse(read(checkpoint()));
-    const expected = {
+    const run = savedRun();
+    const expected: Record<string, string> = {
       restart: "GAMMA",
       steer: "STEERED",
       compact: "EMERALD",
@@ -865,52 +903,52 @@ for (const fixture of [
       global: "EMERALD",
     };
     assert.equal(
-      read((run.bindings.final ?? run.bindings.answer).path),
+      output(run, run.bindings.final ? "final" : "answer"),
       expected[scenario],
     );
     if (scenario === "protect") {
-      const tools = events.at(-1).messages.filter((m) => m.role === "tool");
+      const tools = events.at(-1)!.messages.filter((m) => m.role === "tool");
       assert.equal(tools.length, 4);
       for (const m of tools.slice(0, 3))
         assert.match(m.content, /Permission denied/);
-      assert.equal(read(run.bindings.output.path), "written");
-      assert.equal(read(run.bindings.private.path), "input only");
+      assert.equal(output(run, "output"), "written");
+      assert.equal(output(run, "private"), "input only");
     }
     if (scenario === "restart") {
       assert.equal(events.length, 4);
-      assert.equal(events[0].session, events[3].session);
-      assert.equal(events[1].session, events[2].session);
-      assert.notEqual(events[0].session, events[1].session);
+      assert.equal(events[0]!.session, events[3]!.session);
+      assert.equal(events[1]!.session, events[2]!.session);
+      assert.notEqual(events[0]!.session, events[1]!.session);
       assert.equal(
-        run.history.find((h) => h.node === "review").warnings.length,
+        run.history.find((h) => h.node === "review")?.warnings?.length,
         1,
       );
     }
     if (scenario === "request") {
       assert.equal(events.length, 2);
-      assert.equal(events[0].session, events[1].session);
+      assert.equal(events[0]!.session, events[1]!.session);
       assert.ok(
-        events[0].tools.some((t) => t.function.name === "present_decision"),
+        events[0]!.tools.some((t) => t.function.name === "present_decision"),
       );
       assert.ok(
-        !events[1].tools.some((t) => t.function.name === "present_decision"),
+        !events[1]!.tools.some((t) => t.function.name === "present_decision"),
       );
     }
     if (scenario === "discussion") {
       assert.equal(events.length, 4);
       assert.match(
-        JSON.stringify(events[3].messages),
+        JSON.stringify(events[3]!.messages),
         /Requested the decision form/,
       );
-      assert.match(JSON.stringify(events[1].messages), /Approve the draft\?/);
-      assert.notEqual(events[0].session, events[1].session);
-      assert.equal(events[1].session, events[2].session);
-      assert.equal(read(run.bindings.comment.path), "Revise the draft");
+      assert.match(JSON.stringify(events[1]!.messages), /Approve the draft\?/);
+      assert.notEqual(events[0]!.session, events[1]!.session);
+      assert.equal(events[1]!.session, events[2]!.session);
+      assert.equal(output(run, "comment"), "Revise the draft");
       assert.equal(run.visits.gate, 1);
       if (isolated) {
-        assert.equal(run.worktrees.driver.name, "external");
+        assert.equal(run.worktrees?.driver.name, "external");
         assert.match(
-          JSON.stringify(events[0].messages),
+          JSON.stringify(events[0]!.messages),
           /Use the configured driver/,
         );
         tm("send-keys", "Escape");
@@ -919,22 +957,24 @@ for (const fixture of [
         await screen("Remove worktrees for");
         tm("send-keys", "Enter");
         await screen("local:test: success");
-        assert.deepEqual(JSON.parse(read(checkpoint())).worktrees.trees, {});
+        assert.deepEqual(savedRun().worktrees?.trees, {});
       }
     }
     if (scenario === "consult") {
       const [writer, reviewer, consultant] = events;
+      assert.ok(writer && reviewer && consultant);
       const accounts = run.usage.accounts;
-      assert.equal(accounts.workflow.used.consultations, 2);
-      assert.equal(accounts["agent:developer"].used.consultations, 0);
-      assert.equal(accounts["agent:designer"].used.consultations, 2);
+      assert.equal(accounts.workflow!.used.consultations, 2);
+      assert.equal(accounts["agent:developer"]!.used.consultations, 0);
+      assert.equal(accounts["agent:designer"]!.used.consultations, 2);
       assert.equal(
-        accounts["agent:designer"].used.tokens,
-        run.history[1].usage.tokens,
+        accounts["agent:designer"]!.used.tokens,
+        run.history[1]?.usage?.tokens,
       );
       assert.equal(
-        accounts["agent:designer"].direct + accounts["agent:developer"].direct,
-        accounts.workflow.used.tokens,
+        accounts["agent:designer"]!.direct +
+          accounts["agent:developer"]!.direct,
+        accounts.workflow!.used.tokens,
       );
       assert.equal(consultant.session, writer.session);
       assert.notEqual(consultant.session, reviewer.session);
@@ -942,21 +982,22 @@ for (const fixture of [
         JSON.stringify(consultant.messages),
         /Consultation from designer \(review #1\)/,
       );
-      const tools = (event) => event.tools.map((t) => t.function.name);
+      const tools = (event: Exchange) =>
+        event.tools.map((t) => t.function.name);
       assert.ok(tools(reviewer).includes("consult"));
       assert.ok(!tools(writer).includes("consult"));
       assert.deepEqual(tools(consultant).sort(), ["glob", "grep", "read"]);
       assert.deepEqual(
-        run.history[1].consultations.map((c) => c.reply),
+        run.history[1]?.consultations?.map((c) => c.reply),
         ["Verified", "Green"],
       );
     }
     if (scenario === "managed") {
       assert.deepEqual(
-        events[1].tools.map((t) => t.function.name),
+        events[1]!.tools.map((t) => t.function.name),
         ["read"],
       );
-      assert.equal(run.history[0].consultations[0].reply, "Seen");
+      assert.equal(run.history[0]?.consultations?.[0]?.reply, "Seen");
       assert.equal(run.sessions.designer, undefined);
       tm("send-keys", "Enter");
       await screen("local:test: success", false);
@@ -992,30 +1033,30 @@ for (const fixture of [
       await screen("Plan · Scripted");
     }
     if (scenario === "compact") {
-      assert.equal(run.usage.accounts.workflow.used.requests, 3);
-      assert.equal(run.usage.models["fixture/scripted"].raw.input, 185320);
+      assert.equal(run.usage.accounts.workflow!.used.requests, 3);
+      assert.equal(run.usage.models["fixture/scripted"]!.raw.input, 185320);
       assert.deepEqual(
         events.map((e) => e.stage),
         ["primary", "compaction", "primary"],
       );
       assert.match(
-        JSON.stringify(events.at(-1).messages),
+        JSON.stringify(events.at(-1)!.messages),
         /conversation-checkpoint/,
       );
     }
     if (scenario === "helper") {
-      assert.equal(run.usage.accounts.workflow.used.delegations, 1);
+      assert.equal(run.usage.accounts.workflow!.used.delegations, 1);
       assert.ok(
-        run.usage.accounts["agent:developer"].direct <
-          run.usage.accounts.workflow.used.tokens,
+        run.usage.accounts["agent:developer"]!.direct <
+          run.usage.accounts.workflow!.used.tokens,
       );
-      assert.equal(run.usage.accounts.workflow.used.requests, events.length);
+      assert.equal(run.usage.accounts.workflow!.used.requests, events.length);
       assert.equal(
-        run.usage.models["fixture/scripted"].raw.input,
+        run.usage.models["fixture/scripted"]!.raw.input,
         events.length * 160,
       );
       assert.match(
-        JSON.stringify(events.at(-1).messages),
+        JSON.stringify(events.at(-1)!.messages),
         /<background-result.*LIME-REPORT/,
       );
     }

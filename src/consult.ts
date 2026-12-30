@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { randomBytes } from "node:crypto";
 import type { Plugin } from "@opencode/plugin";
 import { z } from "zod";
@@ -52,7 +53,7 @@ export function consultations(
   const source = `${node.agent} (${node.processor?.name ?? state.current} #${state.visits[state.current]})`;
   async function ask(agent: string, message: string, signal: AbortSignal) {
     signal.throwIfAborted();
-    const role = agents[agent];
+    const role = lookup(agents, agent);
     await meter?.consult(agent);
     signal.throwIfAborted();
     const record: Consultation = { agent, message };
@@ -96,7 +97,7 @@ export function consultations(
     }
   }
   return {
-    targets: node.consult.map((id) => agents[id]),
+    targets: node.consult.map((id) => lookup(agents, id)),
     send(agent: string, message: string, toolSignal: AbortSignal) {
       if (!node.consult.includes(agent) || agent === node.agent)
         throw Error(`Workflow denied consultation: ${agent}`);

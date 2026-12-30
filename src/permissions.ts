@@ -118,7 +118,7 @@ export function decision(
   resource?: string,
 ): Effect {
   for (let i = policy.length - 1; i >= 0; i--) {
-    const rule = policy[i];
+    const rule = policy[i]!;
     if (action === "external_directory" && rule.action !== action) continue;
     if (!match(rule.action, action)) continue;
     const pattern = rule.resource;

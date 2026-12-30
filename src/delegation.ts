@@ -1,3 +1,4 @@
+import { lookup } from "./lookup.ts";
 import { provider } from "./provider.ts";
 import { agentID, isPrivate, type Scope } from "./roles.ts";
 import type { Role } from "./sessions.ts";
@@ -14,7 +15,7 @@ export function childRole(owner: Role, id: string): Role {
   if (!scope) return { ...owner, interactive: false };
   const name = publicName(scope, id);
   if (!name) throw new Error(`Unknown workflow helper: ${id}`);
-  const helper = scope.helpers[name];
+  const helper = lookup(scope.helpers, name);
   return {
     name,
     scope,
@@ -41,7 +42,7 @@ export function delegate(
   const name = input.agent;
   if (!Object.hasOwn(scope.helpers, name) || !permits(name))
     throw new Error(`Workflow denied helper: ${name}`);
-  const { model } = scope.helpers[name];
+  const { model } = lookup(scope.helpers, name);
   if (model && model.providerID !== provider)
     throw new Error(`Workflow helper ${name} requires an OpenAI model`);
   const result: Record<string, unknown> = {

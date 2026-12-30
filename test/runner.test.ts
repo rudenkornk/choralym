@@ -80,7 +80,7 @@ nodes:
   const first = await create().execute({ action: "start", workflow: flow });
   assert.ok(first.status === "budget");
   assert.deepEqual(first.block, { scope: "node:record", metric: "visits" });
-  assert.equal(first.accounts.workflow.limits.time, 5400000);
+  assert.equal(first.accounts.workflow!.limits.time, 5400000);
   assert.equal(readFileSync(join(root, "log"), "utf8"), "run\n");
   const driver = create();
   const command = { id: first.id, revision: first.revision };
@@ -104,8 +104,8 @@ nodes:
   });
   assert.ok(third.status === "budget");
   assert.equal(third.block.scope, "workflow");
-  assert.equal(third.accounts.workflow.used.visits, 3);
-  assert.equal(third.accounts["node:record"].limits.visits, 3);
+  assert.equal(third.accounts.workflow!.used.visits, 3);
+  assert.equal(third.accounts["node:record"]!.limits.visits, 3);
   assert.equal(readFileSync(join(root, "log"), "utf8"), "run\nrun\nrun\n");
 });
 
@@ -130,7 +130,7 @@ nodes:
   });
   assert.ok(second.status === "budget");
   assert.equal(second.block.scope, "processor:check");
-  assert.equal(second.accounts.workflow.used.visits, 2);
+  assert.equal(second.accounts.workflow!.used.visits, 2);
   const extended = await driver.execute({
     ...cmd,
     action: "extend",
@@ -143,7 +143,7 @@ nodes:
     action: "resume",
   });
   assert.equal(last.status, "success");
-  assert.equal(last.accounts["processor:check"].used.visits, 2);
+  assert.equal(last.accounts["processor:check"]!.used.visits, 2);
 });
 
 test("freeze active time during human and budget waits without multiplying parallel work", async (t) => {
@@ -254,7 +254,7 @@ test("resume the original role after a new plugin instance takes over", async (t
       assert.deepEqual(policy, [
         { action: "shell", resource: "*", effect: "deny" },
       ]);
-      return text.split("\n")[0];
+      return text.split("\n")[0] ?? "";
     },
   };
   const driver = create(sessions);
@@ -297,7 +297,7 @@ test("pause a decision and resume its exact checkpoint independently of a second
   const first = await driver.execute(begin);
   const second = await driver.execute(begin);
   assert.notEqual(first.id, second.id);
-  assert.notEqual(first.published.draft, second.published.draft);
+  assert.notEqual(first.published.draft!, second.published.draft!);
   const paused = await driver.execute({
     action: "pause",
     id: first.id,
@@ -416,7 +416,7 @@ test(
   "serialize competing drivers and cancel active work",
   { timeout: 3000 },
   async (t) => {
-    const { root, create } = fixture(t);
+    const { create } = fixture(t);
     const driver = create();
     const pending = driver.execute({
       ...begin,
@@ -436,6 +436,7 @@ test(
     await new Promise((resolve) => setImmediate(resolve));
     await assert.rejects(create().execute(begin), /already running/);
     const [running] = driver.list();
+    assert.ok(running);
     assert.equal(running.status, "running");
     await driver.execute({
       action: "cancel",
@@ -520,7 +521,7 @@ nodes:
   await assert.rejects(create().execute(command), /config: SyntaxError/);
   writeFileSync(join(root, "config.json"), "{}");
   const second = await create().execute(command);
-  assert.equal(second?.published.config, "config.json");
+  assert.equal(second?.published.config!, "config.json");
   assert.deepEqual(
     files.list().map((r) => r.id),
     [second!.id, first!.id],

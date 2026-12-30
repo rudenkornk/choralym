@@ -64,7 +64,7 @@ export function counts() {
 }
 export type Counts = ReturnType<typeof counts>;
 export type Metric = Exclude<keyof Counts, "requests" | "delegations">;
-export type Limits = Partial<Record<Metric, number>>;
+export type Limits = Partial<Record<Metric, number | undefined>>;
 export type Account = {
   used: Counts;
   limits: Limits;
@@ -79,7 +79,10 @@ type ModelUsage = {
 export type Usage = {
   accounts: Record<string, Account>;
   models: Record<string, ModelUsage>;
-  cursors: Record<string, { tokens: Tokens; model?: string; agent?: string }>;
+  cursors: Record<
+    string,
+    { tokens: Tokens; model?: string; agent?: string | undefined }
+  >;
 };
 export function usage(): Usage {
   return { accounts: {}, models: {}, cursors: {} };
@@ -144,6 +147,7 @@ export function settle(
   )
     throw Error(`Session usage decreased: ${id}`);
   const stats = data.models[model];
+  if (!stats) throw Error(`Missing pricing for ${model}`);
   const amount = weighted(delta, stats.prices);
   const { raw } = stats;
   raw.input += delta.input;
