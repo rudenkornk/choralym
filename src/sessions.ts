@@ -1,3 +1,4 @@
+import { defined } from "./lookup.ts";
 import { provider, endpoint, requireSubscription } from "./provider.ts";
 import type { Plugin } from "@opencode/plugin";
 import { realpathSync } from "node:fs";
@@ -172,7 +173,7 @@ export async function workflowSessions(
       !task.canEdit?.(resource)
     )
       return "deny";
-    if (task && task.workspace === "none") {
+    if (task?.workspace === "none") {
       if (["shell", "glob", "grep"].includes(action)) return "deny";
       if (resource !== undefined && action === "read") {
         const file = resolve(task.root, resource);
@@ -190,7 +191,10 @@ export async function workflowSessions(
     if (action === "subagent" && parent) return "deny";
     const target = resource ?? (resources.has(action) ? undefined : "*");
     const result = decision(
-      policy ?? (parent ? roles.get(parent)!.policy : role.policy),
+      policy ??
+        (parent
+          ? defined(roles.get(parent), "parent role").policy
+          : role.policy),
       action,
       target,
     );
@@ -366,7 +370,7 @@ export async function workflowSessions(
       });
     for (const name of Object.keys(event.tools)) {
       if (!allowed(event.sessionID, role, permissionName(name)))
-        delete event.tools[name];
+        Reflect.deleteProperty(event.tools, name);
     }
     if (event.tools.consult && task?.consult) {
       const targets = task.consult.targets
@@ -427,7 +431,12 @@ export async function workflowSessions(
         permissions: idle,
       });
       roles.set(session.id, role);
-      await ctx.storage.set(session.id, JSON.parse(JSON.stringify(role)));
+      await ctx.storage.set(
+        session.id,
+        JSON.parse(JSON.stringify(role)) as Parameters<
+          typeof ctx.storage.set
+        >[1],
+      );
       return session.id;
     } finally {
       await registry?.stop(role.scope);
@@ -518,7 +527,7 @@ export async function workflowSessions(
     if (task) assignments.set(sessionID, task);
     const listener = new AbortController();
     const meter = task?.consultant ? undefined : task?.meter;
-    if (meter) void observe(meter, listener.signal).catch(() => {});
+    if (meter) void observe(meter, listener.signal).catch(() => undefined);
     const turn = trackTurn(
       ctx,
       sessionID,
@@ -534,7 +543,7 @@ export async function workflowSessions(
         const start = history.findIndex((m) => m.id === task.id);
         if (start >= 0) {
           const idle = history.slice(start).find((m) => m.type === "idle");
-          if (!idle || idle.outcome !== "succeeded") task.id = task.retry();
+          if (idle?.outcome !== "succeeded") task.id = task.retry();
         }
       }
       if (!task || task.human)
@@ -626,7 +635,12 @@ export async function workflowSessions(
     const task = assignments.get(sessionID);
     if (
       !task?.consult ||
-      !allowed(sessionID, roles.get(sessionID)!, "consult", agent)
+      !allowed(
+        sessionID,
+        defined(roles.get(sessionID), "session role"),
+        "consult",
+        agent,
+      )
     )
       throw Error(`Workflow denied consultation: ${agent}`);
     return task.consult.send(agent, message, signal);

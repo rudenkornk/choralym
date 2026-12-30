@@ -70,7 +70,7 @@ function filterRecent(
         }
       : part,
   );
-  return { ...message, content };
+  return Object.assign({}, message, { content });
 }
 
 export function instructionFilter(
@@ -124,7 +124,7 @@ export function instructionFilter(
               : part,
           )
           .filter((part) => part.type !== "text" || part.text);
-        return content.length ? { ...message, content } : [];
+        return content.length ? Object.assign({}, message, { content }) : [];
       },
     );
   };

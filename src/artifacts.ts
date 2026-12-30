@@ -1,4 +1,4 @@
-import { lookup } from "./lookup.ts";
+import { defined, lookup } from "./lookup.ts";
 import { randomUUID } from "node:crypto";
 import {
   cpSync,
@@ -59,10 +59,10 @@ export function verifyCopy(
     )
       throw Error("contents or mode changed");
   } catch (error) {
-    throw new IntegrityError(`${key} (${file}): ${error}`);
+    throw new IntegrityError(`${key} (${file}): ${String(error)}`);
   }
 }
-function decode(spec: Artifact, text: string) {
+function decode(spec: Artifact, text: string): unknown {
   switch (spec.type) {
     case "text":
     case "markdown":
@@ -103,10 +103,11 @@ export function repository(
       const binding = bindings[key];
       if (!binding?.snapshot || binding.source === tree.name) continue;
       verifyCopy(key, lookup(specs, key), binding, binding.snapshot);
-      const target = workspacePath(root, binding.path!);
+      if (!binding.path) throw Error(`Missing snapshot path for ${key}`);
+      const target = workspacePath(root, binding.path);
       if (
-        binding
-          .path!.split("/")
+        binding.path
+          .split("/")
           .some((part) => part === ".git" || part === ".arc")
       )
         throw Error(`Invalid workspace destination: ${target}`);
@@ -147,31 +148,35 @@ export function repository(
         old = bindings[key];
       const entry: Entry = { type: spec.type };
       if (old?.revision) {
-        entry.driver = tree!.driver;
+        if (!tree) throw Error(`Missing driver for ${key}`);
+        entry.driver = tree.driver;
         entry.revision = old.revision;
       }
       if (spec.schema) entry.schema = spec.schema;
       if (spec.storage === "managed") {
-        entry.path = join(link, spec.path!);
+        if (!spec.path) throw Error(`Missing managed path for ${key}`);
+        entry.path = join(link, spec.path);
         mkdirSync(dirname(entry.path), { recursive: true });
         if (reading.includes(key) && old) {
-          verifyCopy(key, spec, old, old.path!);
+          if (!old.path) throw Error(`Missing published path for ${key}`);
+          verifyCopy(key, spec, old, old.path);
           if (priorVisit && !writes.includes(key)) {
             const prior = workspacePath(
               join(base, "visits", priorVisit, "artifacts"),
-              spec.path!,
+              spec.path,
             );
             verifyCopy(key, spec, old, prior);
           }
-          const copy = workspacePath(work, spec.path!);
+          const copy = workspacePath(work, spec.path);
           if (!lstatSync(copy, { throwIfNoEntry: false })) {
-            cpSync(old.path!, copy, { recursive: true });
+            cpSync(old.path, copy, { recursive: true });
             if (writes.includes(key)) setAccess(copy, old.modes, true);
           }
           if (!writes.includes(key)) protectedInputs.set(key, copy);
         }
-      } else if (spec.storage === "workspace" && (spec.path || old?.path)) {
-        entry.path = workspacePath(root, spec.path || old!.path!);
+      } else if (spec.storage === "workspace") {
+        const path = spec.path === "" ? old?.path : spec.path;
+        if (path) entry.path = workspacePath(root, path);
       }
       if (reading.includes(key) && old)
         inputs[key] = {
@@ -232,10 +237,11 @@ export function repository(
           }
           if (!path)
             throw Error("Supply {path: ...} for this workspace output");
+
           const file =
             spec.storage === "workspace"
               ? workspacePath(root, relative(root, path))
-              : workspacePath(work, spec.path!);
+              : workspacePath(work, defined(spec.path, key));
           if (response) {
             if (!body.trim()) throw Error("Missing response body");
             const existing = lstatSync(file, { throwIfNoEntry: false });
@@ -273,7 +279,9 @@ export function repository(
           } else {
             const sum = digest(file, spec.type === "directory");
             if (sum === previous?.digest) {
-              verifyCopy(key, spec, previous, previous.path!);
+              if (!previous.path)
+                throw Error(`Missing published path for ${key}`);
+              verifyCopy(key, spec, previous, previous.path);
               continue;
             }
             const published = join(
@@ -281,14 +289,14 @@ export function repository(
               "published",
               key,
               randomUUID(),
-              spec.path!,
+              defined(spec.path, key),
             );
             copies.set(published, { file, key });
             next[key] = { version, path: published, digest: sum };
           }
         } catch (e) {
           if (e instanceof IntegrityError) throw e;
-          problems.push(`${key}: ${e}`);
+          problems.push(`${key}: ${String(e)}`);
         }
       }
       if (problems.length) throw Error(problems.join("\n"));
@@ -306,7 +314,7 @@ export function repository(
     const names = Object.keys(specs).filter((k) => {
       const spec = lookup(specs, k);
       if (spec.external === "optional")
-        return !!lstatSync(workspacePath(root, spec.path!), {
+        return !!lstatSync(workspacePath(root, defined(spec.path, k)), {
           throwIfNoEntry: false,
         });
       return spec.external === "required" || spec.initial !== undefined;
@@ -319,7 +327,7 @@ export function repository(
       if (spec.storage === "inline") values[key] = spec.initial;
       if (spec.storage === "managed")
         writeFileSync(
-          lookup(area.outputs, key).path!,
+          defined(lookup(area.outputs, key).path, key),
           encode(spec, spec.initial),
         );
     }

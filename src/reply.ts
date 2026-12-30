@@ -1,3 +1,4 @@
+import { defined } from "./lookup.ts";
 import type { Plugin } from "@opencode/plugin";
 import { isNestedInstruction } from "./instructions.ts";
 
@@ -145,7 +146,7 @@ function workflowReply(
     pending.set(id, { callID, reports: (pending.get(id)?.reports ?? 0) + 1 });
   }
   for (let i = start + 1; i < messages.length; i++) {
-    const message = messages[i]!;
+    const message = defined(messages[i], "message");
     if (message.type === "boundary" && !pending.size)
       throw new Error(
         `Workflow reply was compacted before it could be read: ${promptID}`,
@@ -176,7 +177,7 @@ function workflowReply(
         `Workflow turn ${message.outcome}: ${message.error?.message ?? promptID}`,
       );
     if (!pending.size) {
-      const reply = messages[i - 1]!;
+      const reply = defined(messages[i - 1], "reply");
       if (reply.type !== "assistant" || reply.finish !== "stop")
         throw new Error(`Unexpected response for ${promptID}`);
       return { reply };

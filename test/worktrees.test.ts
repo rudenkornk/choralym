@@ -18,6 +18,10 @@ import { store } from "../src/store.ts";
 import type { Sessions } from "../src/sessions.ts";
 import { stringify } from "yaml";
 
+function commit(value: unknown) {
+  assert.ok(typeof value === "string");
+  return value;
+}
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "worktrees-"));
   t.after(() => {
@@ -49,7 +53,7 @@ function fixture(t: TestContext) {
   return { dir, root, git };
 }
 
-test("the bundled example inspects a commit before explicitly integrating it into another checkout", async (t) => {
+void test("the bundled example inspects a commit before explicitly integrating it into another checkout", async (t) => {
   const { root, dir, git } = fixture(t);
   git(root, "config", "user.name", "Test");
   git(root, "config", "user.email", "test@example.org");
@@ -58,7 +62,7 @@ test("the bundled example inspects a commit before explicitly integrating it int
   const workflow = loadWorkflow(workflows(example, example, dir), "worktrees");
   const driver = runner(root, {} as Sessions, dir);
   const gate = await driver.execute({ action: "start", workflow });
-  assert.ok(gate?.status === "waiting", JSON.stringify(gate));
+  assert.ok(gate.status === "waiting", JSON.stringify(gate));
   assert.equal(gate.history.at(-1)?.output, "Ready for review\n");
   assert.equal(gate.revisions.inspection!, undefined);
   assert.equal(
@@ -71,19 +75,19 @@ test("the bundled example inspects a commit before explicitly integrating it int
     revision: gate.revision,
     answer: { choice: "apply" },
   });
-  assert.equal(result?.status, "success", JSON.stringify(result));
+  assert.equal(result.status, "success", JSON.stringify(result));
   assert.equal(
     git(
       root,
       "show",
-      `${result!.revisions.inspection!.revision.commit}:project/choralym-example.txt`,
+      `${commit(result.revisions.inspection!.revision.commit)}:project/choralym-example.txt`,
     ),
     "Ready for review",
   );
   assert.equal(git(root, "status", "--short"), "");
 });
 
-test("failed steps keep their checkout without publishing a revision or partial outputs", async (t) => {
+void test("failed steps keep their checkout without publishing a revision or partial outputs", async (t) => {
   const { root, dir } = fixture(t);
   writeFileSync(
     join(root, "workflow.yaml"),
@@ -100,17 +104,17 @@ nodes:
     action: "start",
     workflow,
   });
-  assert.equal(result?.status, "failure");
-  assert.deepEqual(result?.revisions, {});
-  assert.deepEqual(result?.published, {});
-  assert.deepEqual(Object.keys(result!.worktrees), ["dev"]);
+  assert.equal(result.status, "failure");
+  assert.deepEqual(result.revisions, {});
+  assert.deepEqual(result.published, {});
+  assert.deepEqual(Object.keys(result.worktrees), ["dev"]);
   assert.equal(
-    readFileSync(join(result!.worktrees.dev!, "file"), "utf8"),
+    readFileSync(join(result.worktrees.dev!, "file"), "utf8"),
     "partial\n",
   );
 });
 
-test("transfer published workspace snapshots and committed revisions independently on resume", async (t) => {
+void test("transfer published workspace snapshots and committed revisions independently on resume", async (t) => {
   const { dir, root, git } = fixture(t);
   const flow = {
     start: "build",
@@ -187,7 +191,7 @@ node -e 'const {workspace,inputs}=JSON.parse(require("fs").readFileSync(process.
     revision: first.revision,
     answer: { choice: "go" },
   });
-  assert.ok(gate?.status === "waiting", JSON.stringify(gate));
+  assert.ok(gate.status === "waiting", JSON.stringify(gate));
   assert.equal(gate.message, "live\n");
   const files = store(root, dir);
   const saved = files.read(gate.id)!;
@@ -209,33 +213,33 @@ node -e 'const {workspace,inputs}=JSON.parse(require("fs").readFileSync(process.
     revision: gate.revision,
     answer: { choice: "go" },
   });
-  assert.equal(result?.status, "success", JSON.stringify(result));
+  assert.equal(result.status, "success", JSON.stringify(result));
   assert.equal(readFileSync(join(root, "file"), "utf8"), "later");
   assert.equal(files.read(gate.id)!.bindings.check!.version, 1);
-  assert.equal(result!.revisions.dev!.version, 1);
-  for (const path of Object.values(result!.worktrees)) {
+  assert.equal(result.revisions.dev!.version, 1);
+  for (const path of Object.values(result.worktrees)) {
     git(path, "restore", "file", "out/extra");
     rmSync(join(path, "out/copy"), { force: true });
   }
-  rmSync(join(result!.worktrees.dev!, "seed"));
+  rmSync(join(result.worktrees.dev!, "seed"));
   const cleaned = await create().execute({
     action: "cleanup",
     id: gate.id,
-    revision: result!.revision,
+    revision: result.revision,
   });
-  assert.deepEqual(cleaned?.worktrees, {});
-  assert.equal(readFileSync(cleaned!.published.file!, "utf8"), "snapshot\n");
+  assert.deepEqual(cleaned.worktrees, {});
+  assert.equal(readFileSync(cleaned.published.file!, "utf8"), "snapshot\n");
   assert.equal(
     git(
       root,
       "show",
-      `${cleaned!.revisions.dev!.revision.commit}:project/file`,
+      `${commit(cleaned.revisions.dev!.revision.commit)}:project/file`,
     ),
     "seed",
   );
 });
 
-test("pin the launch commit, recover a dirty checkout and publish only HEAD", async (t) => {
+void test("pin the launch commit, recover a dirty checkout and publish only HEAD", async (t) => {
   const { root, dir, git } = fixture(t);
   const selected = selectDriver(root, {
     custom: { directories: [`${dir}/repo/**`], command: ["driver"] },
@@ -254,7 +258,10 @@ test("pin the launch commit, recover a dirty checkout and publish only HEAD", as
   assert.equal(readFileSync(join(path, "file"), "utf8"), "original");
   writeFileSync(join(path, "file"), "draft");
   assert.equal(
-    await driver.open(JSON.parse(JSON.stringify(state)), "base"),
+    await driver.open(
+      JSON.parse(JSON.stringify(state)) as typeof state,
+      "base",
+    ),
     path,
   );
   assert.deepEqual(await driver.publish("base", state.trees.base!), state.base);
@@ -263,7 +270,10 @@ test("pin the launch commit, recover a dirty checkout and publish only HEAD", as
   const next = await driver.publish("base", state.trees.base!);
   assert.notDeepEqual(next, state.base);
   const other = await driver.open(state, "other");
-  assert.equal(git(other, "show", `${next.commit}:project/file`), "draft");
+  assert.equal(
+    git(other, "show", `${commit(next.commit)}:project/file`),
+    "draft",
+  );
   assert.equal(git(other, "rev-parse", "HEAD"), state.base.commit);
   const saved = structuredClone(state);
   await driver.remove(state, "base");

@@ -1,4 +1,4 @@
-import { lookup } from "./lookup.ts";
+import { defined, lookup } from "./lookup.ts";
 import { randomUUID } from "node:crypto";
 import { render } from "./context.ts";
 import { destinations, contract, sends, executionTree } from "./graph.ts";
@@ -38,14 +38,14 @@ type Command =
   | { action: "answer"; id: string; revision: string; answer: Answer };
 
 function done(run: Run) {
-  return run.cancelled || "end" in current(run);
+  return run.cancelled === true || "end" in current(run);
 }
 
 export function runner(
   root: string,
   sessions: Sessions,
   base?: string,
-  changed: (id: string) => void = () => {},
+  changed: (id: string) => void = () => undefined,
   at?: (directory: string) => Promise<Sessions>,
 ) {
   const files = store(root, base);
@@ -128,9 +128,9 @@ export function runner(
         ),
       ),
       published: Object.fromEntries(
-        Object.entries(run.bindings)
-          .filter(([, b]) => b.path)
-          .map(([k, b]) => [k, b.snapshot ?? b.path!]),
+        Object.entries(run.bindings).flatMap(([k, b]) =>
+          b.path ? [[k, b.snapshot ?? b.path] as const] : [],
+        ),
       ),
       nodes: Object.entries(run.workflow.nodes).map(([name, node]) => ({
         name,
@@ -139,7 +139,7 @@ export function runner(
       agents: Object.values(run.workflow.agents).map(
         ({ name, tab, model, color }) => ({
           name,
-          tab: Boolean(tab),
+          tab,
           model,
           ...(color && { color }),
         }),
@@ -222,7 +222,8 @@ export function runner(
     async function open(key: string) {
       let directory = opened.get(key);
       if (!directory) {
-        directory = await driver!.open(state!, key);
+        if (!driver) throw Error(`Missing worktree driver for ${key}`);
+        directory = await driver.open(state, key);
         opened.set(key, directory);
         files.save(run);
         changed(run.id);
@@ -245,9 +246,10 @@ export function runner(
       }
       return target;
     }
+    const stopped = () => signal.aborted;
     while (!run.cancelled) {
       const node = current(run);
-      if ("end" in node || signal.aborted) return;
+      if ("end" in node || stopped()) return;
       if (run.gate) return;
       const save = () => {
         files.save(run);
@@ -378,7 +380,7 @@ export function runner(
             run.id,
             1,
             signal,
-          ).catch((error) => {
+          ).catch((error: unknown) => {
             if (!signal.aborted) verify();
             throw error;
           });
@@ -413,7 +415,7 @@ export function runner(
             clock,
           );
         signal.throwIfAborted();
-        if (driver && state && key !== "$root" && node.workspace === "write") {
+        if (driver && key !== "$root" && node.workspace === "write") {
           const revision = await driver.publish(key, lookup(state.trees, key));
           signal.throwIfAborted();
           const previous = bindings[key];
@@ -435,7 +437,7 @@ export function runner(
         if (!signal.aborted) {
           run.outcome = {
             end: "failure",
-            message: `${run.current}: ${error}\nVisit: ${visit.id}`,
+            message: `${run.current}: ${String(error)}\nVisit: ${visit.id}`,
           };
           delete run.pending;
         }
@@ -466,11 +468,11 @@ export function runner(
         files.save(active.run);
         active.suspension.release();
         changed(id);
-        return status(id)!;
+        return defined(status(id), "workflow checkpoint");
       }
       active.controller.abort(command.action);
       await active.task;
-      return status(id)!;
+      return defined(status(id), "workflow checkpoint");
     }
     if (active && !stop)
       throw Error(
@@ -518,7 +520,7 @@ export function runner(
       );
     } else {
       const saved = files.read(id);
-      if (!saved || command.revision !== saved.revision)
+      if (command.revision !== saved?.revision)
         throw new Error("Stale or missing workflow decision");
       run = saved;
       if (command.action === "cleanup") {
@@ -610,7 +612,11 @@ export function runner(
             run.workflow.artifacts,
             validate,
           ).prepare(run.bindings, id, `human-${id}`, [], destinations(task));
-          run.bindings = await area.publish(outputs, {}, command.answer.text!);
+          run.bindings = await area.publish(
+            outputs,
+            {},
+            defined(command.answer.text, "answer"),
+          );
         }
         (run.history ??= []).push({
           node,
@@ -639,7 +645,7 @@ export function runner(
     });
     const task = Promise.resolve().then(async () => {
       await drive(run, controller.signal, validate, suspension, resume);
-      const reason = controller.signal.reason;
+      const reason: unknown = controller.signal.reason;
       if (!done(run) && (reason === "pause" || reason === "cancel")) {
         if (reason === "pause") run.paused = true;
         else run.cancelled = true;
@@ -653,7 +659,7 @@ export function runner(
       active = undefined;
       changed(id);
     }
-    return status(id)!;
+    return defined(status(id), "workflow checkpoint");
   }
 
   async function shutdown() {

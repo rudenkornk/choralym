@@ -111,8 +111,8 @@ function respond(scenario: string, stage: string, messages: Message[]) {
     const manifest = messages.find(
       (m) => m.role === "system" && m.content.includes("Artifact root:"),
     );
-    const base = manifest!.content.match(
-      /Artifact root: (.+?)\. Use the provided/,
+    const base = /Artifact root: (.+?)\. Use the provided/.exec(
+      manifest!.content,
     )![1];
     const path = [
       "blocked.txt",
@@ -249,7 +249,7 @@ for (const fixture of [
   "pause",
   "pause-consult",
 ])
-  test(fixture, async (t) => {
+  void test(fixture, async (t) => {
     const isolated = fixture === "worktree-discussion";
     const scenario = isolated ? "discussion" : fixture;
     const dir = mkdtempSync(join(tmpdir(), "wf-"));
@@ -301,37 +301,42 @@ for (const fixture of [
       return paths[0]!;
     }
     let pending: string | undefined;
-    const assigned = Promise.withResolvers<void>();
-    const consulted = Promise.withResolvers<void>();
+    const assigned: PromiseWithResolvers<void> = Promise.withResolvers();
+    const consulted: PromiseWithResolvers<void> = Promise.withResolvers();
     t.after(() => {
       assigned.resolve();
       consulted.resolve();
     });
-    const server = createServer(async (req, res) => {
-      const { messages, tools } = JSON.parse(await text(req)) as RequestBody;
-      const stage = String(req.headers["x-stage"]);
-      events.push({
-        stage,
-        session: String(req.headers["x-session"]),
-        messages,
-        tools,
-      });
-      if (scenario === "replay") pending ??= read(checkpoint());
-      if (["consult", "pause"].includes(scenario) && events.length === 1)
-        await assigned.promise;
-      if (
-        ["consult", "pause-consult"].includes(scenario) &&
-        events.length === 3
-      )
-        await consulted.promise;
-      stream(
-        res,
-        respond(
-          scenario === "pause-consult" ? "consult" : scenario,
+    const server = createServer((req, res) => {
+      async function reply() {
+        const { messages, tools } = JSON.parse(await text(req)) as RequestBody;
+        const stage = String(req.headers["x-stage"]);
+        events.push({
           stage,
+          session: String(req.headers["x-session"]),
           messages,
-        ),
-        scenario === "compact" && events.length === 1 ? 185000 : 160,
+          tools,
+        });
+        if (scenario === "replay") pending ??= read(checkpoint());
+        if (["consult", "pause"].includes(scenario) && events.length === 1)
+          await assigned.promise;
+        if (
+          ["consult", "pause-consult"].includes(scenario) &&
+          events.length === 3
+        )
+          await consulted.promise;
+        stream(
+          res,
+          respond(
+            scenario === "pause-consult" ? "consult" : scenario,
+            stage,
+            messages,
+          ),
+          scenario === "compact" && events.length === 1 ? 185000 : 160,
+        );
+      }
+      void reply().catch((error: unknown) =>
+        res.destroy(error instanceof Error ? error : Error(String(error))),
       );
     });
     server.listen(0, "127.0.0.1");
@@ -817,9 +822,10 @@ for (const fixture of [
     }
     if (scenario === "consult") {
       await screen("┃  Developer · Scripted · Assignment");
-      assert.match(
-        tm("capture-pane", "-p", "-e"),
-        /38;2;203;166;247m┃   \x1b\[1mDeveloper/,
+      assert.ok(
+        tm("capture-pane", "-p", "-e").includes(
+          "38;2;203;166;247m┃   \x1b[1mDeveloper",
+        ),
       );
       assigned.resolve();
       await screen("┃  Developer · Scripted · Consultation");

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { workflowRegistry } from "../src/registry.ts";
 import type { Scope } from "../src/roles.ts";
 
-test("keep workflow allowances out of native permissions across registry reloads", async () => {
+void test("keep workflow allowances out of native permissions across registry reloads", async () => {
   const scope: Scope = {
     prefix: "run_",
     helpers: {},
@@ -66,6 +66,6 @@ test("keep workflow allowances out of native permissions across registry reloads
   assert.equal(agents.get("run_writer"), writer);
   await registry.stop(scope);
   assert.equal(agents.size, 0);
-  await registry.start(JSON.parse(JSON.stringify(scope)));
+  await registry.start(JSON.parse(JSON.stringify(scope)) as typeof scope);
   assert.deepEqual(agents.get("run_writer"), writer);
 });

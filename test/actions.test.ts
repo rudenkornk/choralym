@@ -60,7 +60,7 @@ const script = async (
     rmSync(dir, { recursive: true });
   }
 };
-test("scripts receive literal arguments, full stdin, and an artifact directory", async () => {
+void test("scripts receive literal arguments, full stdin, and an artifact directory", async () => {
   const result = await script({
     run: [
       process.execPath,
@@ -81,7 +81,7 @@ test("scripts receive literal arguments, full stdin, and an artifact directory",
   assert.equal(result.message, "${other} $(exit 1) '🦊'\n".repeat(600));
 });
 
-test("bad routes, missing inputs and failed scripts do not produce successful results", async () => {
+void test("bad routes, missing inputs and failed scripts do not produce successful results", async () => {
   const node: Omit<Script, "workspace" | "inputs"> = {
     run: ["sh", "-c", `echo '{"route":"unknown"}' > "$WORKFLOW_RESULT"`],
     timeout_ms: 3000,
@@ -99,7 +99,7 @@ test("bad routes, missing inputs and failed scripts do not produce successful re
   );
 });
 
-test(
+void test(
   "timeout and cancellation terminate child processes holding pipes open",
   { timeout: 3000 },
   async () => {

@@ -4,7 +4,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import { permissions, resolver, rules, type Policy } from "./permissions.ts";
+import type { resolver } from "./permissions.ts";
+import { permissions, rules, type Policy } from "./permissions.ts";
 import { budget } from "./budget.ts";
 
 export const agentName = z
@@ -84,7 +85,7 @@ function markdown(path: string, id: string) {
     throw new Error(`Unclosed frontmatter: ${path}`);
   const block = header?.index === 0 ? header : undefined;
   const { name = agentName.parse(id), ...agent } = frontmatter.parse(
-    block ? (parse(block[1]!, { maxAliasCount: 0 }) ?? {}) : {},
+    block ? (parse(block[1] ?? "", { maxAliasCount: 0 }) ?? {}) : {},
   );
   return { name, ...agent, system: text.slice(block?.[0].length ?? 0).trim() };
 }
@@ -228,7 +229,7 @@ export function resolveRoles(
     if (!participants.has(id)) continue;
     if (agent.mode === "subagent")
       throw new Error(`${id} can only run as a subagent`);
-    if (!selected || selected.providerID !== provider)
+    if (selected?.providerID !== provider)
       throw new Error(`${id} requires an OpenAI model or profile`);
     agents[id] = {
       name: id,

@@ -16,7 +16,7 @@ const text = (text: string) => ({ type: "text" as const, text });
 const section = (path: string, body: string) =>
   `Instructions from: ${path}\n${body}`;
 
-test("select global and local files independently within OpenCode's instruction source", (t) => {
+void test("select global and local files independently within OpenCode's instruction source", (t) => {
   const home = mkdtempSync(join(tmpdir(), "instructions-"));
   t.after(() => rmSync(home, { recursive: true }));
   const config = join(home, "settings");
@@ -57,7 +57,7 @@ test("select global and local files independently within OpenCode's instruction 
   }
 });
 
-test("filter instruction changes, nested discovery and checkpoint replay without rewriting chat", () => {
+void test("filter instruction changes, nested discovery and checkpoint replay without rewriting chat", () => {
   const filter = instructionFilter("/home/user", "/config");
   const fallback = section("/home/user/.claude/CLAUDE.md", "personal");
   const update = `The instructions changed:\n${fallback}`;

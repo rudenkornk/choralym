@@ -24,7 +24,7 @@ nodes:
   scope: { prefix: "test", locals: {}, helpers: {} },
 } as Workflow;
 
-test("infer discussion from the logical destination only when unambiguous", () => {
+void test("infer discussion from the logical destination only when unambiguous", () => {
   const flow = {
     ...workflow,
     ...compile(`start: ask
@@ -53,7 +53,7 @@ nodes:
   node.human.discuss = "author";
   assert.equal(discussionAgent(state, node), "author");
 });
-test("invalid decisions never advance; feedback is attributed only on its declared edge", () => {
+void test("invalid decisions never advance; feedback is attributed only on its declared edge", () => {
   const s = start(workflow);
   assert.throws(() => answer(s, { choice: "constructor" }));
   assert.throws(() => answer(s, { choice: "feedback", text: " " }));
@@ -62,7 +62,7 @@ test("invalid decisions never advance; feedback is attributed only on its declar
     message: "again",
   });
   assert.equal(s.dialogue?.text, "again");
-  assert.ok(s.dialogue?.sender.human);
+  assert.ok(s.dialogue.sender.human);
   move(s, answer(s, { choice: "approve" }), { route: "approve" });
   assert.equal(s.dialogue, undefined);
   const n = current(s);

@@ -26,7 +26,7 @@ const tokens = {
   reasoning: 5,
 };
 
-test("use local base rates, fast estimates and the context tier of each individual step", () => {
+void test("use local base rates, fast estimates and the context tier of each individual step", () => {
   const prices = pricing(catalog, "openai", "sample-fast");
   assert.equal(weighted(tokens, prices), 4020);
   assert.equal(weighted({ ...tokens, input: 801 }, prices), 7228);
@@ -41,7 +41,7 @@ test("use local base rates, fast estimates and the context tier of each individu
   assert.equal(weighted(tokens, unknown), 980);
 });
 
-test("charge only new session usage once, with the preceding request's model even after recovery", () => {
+void test("charge only new session usage once, with the preceding request's model even after recovery", () => {
   const data = usage();
   data.cursors.s = {
     tokens,

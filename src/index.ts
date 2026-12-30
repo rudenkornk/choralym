@@ -79,7 +79,7 @@ export default Plugin.define({
     function changed(id: string) {
       void registration.events
         .emit("changed", { directory: root, id })
-        .catch(() => {});
+        .catch(() => undefined);
     }
     const registration = await ctx.rpc.register(api, {
       async validate({ name }, context) {
@@ -91,17 +91,17 @@ export default Plugin.define({
           return context.error("failed", String(e), {});
         }
       },
-      async list() {
-        return [...discover().keys()].sort();
+      list() {
+        return Promise.resolve([...discover().keys()].sort());
       },
       async tools() {
         return toolIDs(await ctx.tool.list()).sort();
       },
-      async runs() {
-        return driver.list();
+      runs() {
+        return Promise.resolve(driver.list());
       },
-      async status({ id }) {
-        return driver.status(id) ?? null;
+      status({ id }) {
+        return Promise.resolve(driver.status(id) ?? null);
       },
       async run(input, context) {
         try {

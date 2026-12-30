@@ -1,3 +1,4 @@
+import { defined } from "./lookup.ts";
 export type Tokens = {
   input: number;
   output: number;
@@ -39,7 +40,10 @@ type Pricing = ReturnType<typeof pricing>;
 
 export function weighted(tokens: Tokens, prices: Pricing) {
   const size = tokens.input + tokens.cache.read + tokens.cache.write;
-  let rate = prices.rates.find((r) => !r.tier)!;
+  let rate = defined(
+    prices.rates.find((r) => !r.tier),
+    "base rate",
+  );
   for (const r of prices.rates)
     if (r.tier && size > r.tier.size && r.tier.size > (rate.tier?.size ?? 0))
       rate = r;

@@ -63,7 +63,7 @@ function fixture(t: TestContext) {
   return { root, create, files: store(root, root), load };
 }
 
-test("suspend before a repeated node and extend its cumulative allowance across restarts", async (t) => {
+void test("suspend before a repeated node and extend its cumulative allowance across restarts", async (t) => {
   const { create, root, load } = fixture(t);
   const flow = load(`start: record
 budget: {visits: 3, time: 1h30m}
@@ -109,7 +109,7 @@ nodes:
   assert.equal(readFileSync(join(root, "log"), "utf8"), "run\nrun\nrun\n");
 });
 
-test("charge each processor application to the same budget and count human entries once", async (t) => {
+void test("charge each processor application to the same budget and count human entries once", async (t) => {
   const { create, load } = fixture(t);
   const flow = load(`start: decide
 processors:
@@ -146,7 +146,7 @@ nodes:
   assert.equal(last.accounts["processor:check"]!.used.visits, 2);
 });
 
-test("freeze active time during human and budget waits without multiplying parallel work", async (t) => {
+void test("freeze active time during human and budget waits without multiplying parallel work", async (t) => {
   const { files } = fixture(t);
   const run = await files.create({
     workflow: { ...workflow, budget: { visits: 256, time: 500 } },
@@ -157,7 +157,7 @@ test("freeze active time during human and budget waits without multiplying paral
   });
   let time = 0;
   const signal = new AbortController().signal;
-  const suspended = Promise.withResolvers<void>();
+  const suspended: PromiseWithResolvers<void> = Promise.withResolvers();
   const block = gate(run, signal, suspended.resolve);
   const clock = meter(
     run,
@@ -201,7 +201,7 @@ test("freeze active time during human and budget waits without multiplying paral
   assert.equal(stats.time, 500);
 });
 
-test("resume the original role after a new plugin instance takes over", async (t) => {
+void test("resume the original role after a new plugin instance takes over", async (t) => {
   const { create, files } = fixture(t);
   const flow: Workflow = {
     ...workflow,
@@ -263,13 +263,13 @@ test("resume the original role after a new plugin instance takes over", async (t
     id: run.id,
     revision: run.revision,
   });
-  assert.ok(status?.status === "waiting");
+  assert.ok(status.status === "waiting");
   assert.equal(status.message, "pinned");
 });
 
-test("restore approval gates and reject replay after returning to the same gate", async (t) => {
+void test("restore approval gates and reject replay after returning to the same gate", async (t) => {
   const { root, create } = fixture(t);
-  const first = (await create().execute(begin))!;
+  const first = await create().execute(begin);
   assert.equal(first.status, "waiting");
   const resumed = create();
   assert.deepEqual(resumed.status(first.id), first);
@@ -279,7 +279,7 @@ test("restore approval gates and reject replay after returning to the same gate"
     revision: first.revision,
     answer: { choice: "feedback", text: "try again" },
   } as const;
-  const second = (await resumed.execute(reply))!;
+  const second = await resumed.execute(reply);
   await assert.rejects(resumed.execute(reply), /Stale/);
   const result = await resumed.execute({
     action: "answer",
@@ -287,11 +287,11 @@ test("restore approval gates and reject replay after returning to the same gate"
     revision: second.revision,
     answer: { choice: "approve" },
   });
-  assert.equal(result?.status, "success");
+  assert.equal(result.status, "success");
   assert.equal(readFileSync(join(root, "log"), "utf8"), "run\nrun\n");
 });
 
-test("pause a decision and resume its exact checkpoint independently of a second run", async (t) => {
+void test("pause a decision and resume its exact checkpoint independently of a second run", async (t) => {
   const { create } = fixture(t);
   const driver = create();
   const first = await driver.execute(begin);
@@ -331,7 +331,7 @@ test("pause a decision and resume its exact checkpoint independently of a second
   assert.deepEqual(reopened.status(second.id), second);
 });
 
-test(
+void test(
   "pause an active script, release the workspace and require an explicit retry",
   { timeout: 5000 },
   async (t) => {
@@ -384,7 +384,7 @@ nodes:
   },
 );
 
-test("a crash between a side effect and checkpoint never silently repeats it", async (t) => {
+void test("a crash between a side effect and checkpoint never silently repeats it", async (t) => {
   const { root, files, create } = fixture(t);
   const run = await files.create({
     workflow,
@@ -412,7 +412,7 @@ test("a crash between a side effect and checkpoint never silently repeats it", a
   assert.equal(readFileSync(log, "utf8"), "first\nrun\n");
 });
 
-test(
+void test(
   "serialize competing drivers and cancel active work",
   { timeout: 3000 },
   async (t) => {
@@ -443,12 +443,12 @@ test(
       id: running.id,
       revision: running.revision,
     });
-    assert.equal((await pending)?.status, "cancelled");
+    assert.equal((await pending).status, "cancelled");
     assert.equal(create().status(running.id)?.status, "cancelled");
   },
 );
 
-test("script contract errors abort without advancing or publishing partial results", async (t) => {
+void test("script contract errors abort without advancing or publishing partial results", async (t) => {
   const { create, files } = fixture(t);
   const driver = create();
   const run = await driver.execute({
@@ -471,13 +471,13 @@ test("script contract errors abort without advancing or publishing partial resul
       },
     },
   });
-  assert.ok(run?.status === "failure");
+  assert.ok(run.status === "failure");
   assert.match(run.message, /SyntaxError/);
   assert.deepEqual(files.read(run.id)?.bindings, {});
   assert.equal(run.history.length, 1);
 });
 
-test("a single human route still waits and keeps the exact question across restarts", async (t) => {
+void test("a single human route still waits and keeps the exact question across restarts", async (t) => {
   const { root, create, load } = fixture(t);
   const source = join(root, "draft.md");
   writeFileSync(source, "Review this");
@@ -493,7 +493,7 @@ nodes:
     inputs: [draft, "notes?"]
     routes: {accept: $success}`),
   });
-  assert.ok(gate?.status === "waiting");
+  assert.ok(gate.status === "waiting");
   writeFileSync(source, "Changed outside the workflow");
   const restored = create().status(gate.id);
   assert.ok(restored?.status === "waiting");
@@ -501,7 +501,7 @@ nodes:
   assert.equal(restored.revision, gate.revision);
 });
 
-test("validate external inputs at launch and skip only absent optional files", async (t) => {
+void test("validate external inputs at launch and skip only absent optional files", async (t) => {
   const { root, create, load, files } = fixture(t);
   const command = {
     ...begin,
@@ -516,20 +516,20 @@ nodes:
   assert.deepEqual(files.list(), []);
   writeFileSync(join(root, "source.txt"), "hello");
   const first = await create().execute(command);
-  assert.equal(first?.status, "success");
+  assert.equal(first.status, "success");
   writeFileSync(join(root, "config.json"), "{");
   await assert.rejects(create().execute(command), /config: SyntaxError/);
   writeFileSync(join(root, "config.json"), "{}");
   const second = await create().execute(command);
-  assert.equal(second?.published.config!, "config.json");
+  assert.equal(second.published.config, "config.json");
   assert.deepEqual(
     files.list().map((r) => r.id),
-    [second!.id, first!.id],
+    [second.id, first.id],
   );
-  assert.equal(files.read(first!.id)?.bindings.config, undefined);
+  assert.equal(files.read(first.id)?.bindings.config, undefined);
 });
 
-test("finish on the last executed node after running terminal processors", async (t) => {
+void test("finish on the last executed node after running terminal processors", async (t) => {
   const { create, load } = fixture(t);
   const gate = await create().execute({
     ...begin,
@@ -543,14 +543,14 @@ nodes:
       yes: $success
       no: {to: $failure, through: [cleanup]}`),
   });
-  assert.ok(gate?.status === "waiting");
+  assert.ok(gate.status === "waiting");
   const result = await create().execute({
     action: "answer",
     id: gate.id,
     revision: gate.revision,
     answer: { choice: "no" },
   });
-  assert.equal(result?.status, "failure");
-  assert.equal(result?.node, "approve:no:0:cleanup");
+  assert.equal(result.status, "failure");
+  assert.equal(result.node, "approve:no:0:cleanup");
   assert.deepEqual(create().status(gate.id), result);
 });

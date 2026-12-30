@@ -1,4 +1,4 @@
-import { lookup } from "./lookup.ts";
+import { defined, lookup } from "./lookup.ts";
 import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
@@ -33,7 +33,7 @@ export function loadSettings(config = configHome()) {
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
-    throw Error(`${path}: ${error}`);
+    throw Error(`${path}: ${String(error)}`, { cause: error });
   }
 }
 
@@ -167,7 +167,7 @@ export function loadWorkflow(
     return {
       ...task,
       consult: consultants(node),
-      prompt: sources[0]!,
+      prompt: defined(sources[0], "prompt"),
       policy: permissions?.preset
         ? [
             ...(scope.locals[node.agent]?.permissions ?? []),

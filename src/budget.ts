@@ -1,4 +1,4 @@
-import { lookup } from "./lookup.ts";
+import { defined, lookup } from "./lookup.ts";
 import { z } from "zod";
 import type { Account, Metric } from "./usage.ts";
 import type { Run } from "./store.ts";
@@ -9,7 +9,7 @@ export const duration = z
   .string()
   .regex(units)
   .transform((text) => {
-    const [, h = "0", m = "0", s = "0"] = text.match(units)!;
+    const [, h = "0", m = "0", s = "0"] = units.exec(text) ?? [];
     return ((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000;
   })
   .pipe(positive);
@@ -24,10 +24,12 @@ export function extend(run: Run, amount: number | null) {
   const block = run.block;
   if (!block) throw Error("No exhausted budget");
   const { scope, metric } = block;
-  const limits = lookup(run.usage!.accounts, scope).limits;
-  if (amount === null) delete limits[metric];
+  const limits = lookup(defined(run.usage, "usage").accounts, scope).limits;
+  if (amount === null) Reflect.deleteProperty(limits, metric);
   else
-    limits[metric] = positive.parse(limits[metric]! + positive.parse(amount));
+    limits[metric] = positive.parse(
+      defined(limits[metric], metric) + positive.parse(amount),
+    );
   delete run.block;
 }
 
@@ -48,7 +50,7 @@ export function exhausted(
 }
 
 export function gate(run: Run, signal: AbortSignal, save: () => void) {
-  let pending: ReturnType<typeof Promise.withResolvers<void>> | undefined;
+  let pending: PromiseWithResolvers<void> | undefined;
   function release() {
     pending?.resolve();
     pending = undefined;
@@ -59,7 +61,7 @@ export function gate(run: Run, signal: AbortSignal, save: () => void) {
     wait(block: Block) {
       signal.throwIfAborted();
       if (!pending) {
-        pending = Promise.withResolvers<void>();
+        pending = Promise.withResolvers();
         run.block = block;
         save();
       }

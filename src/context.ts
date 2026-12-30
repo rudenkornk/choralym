@@ -1,4 +1,4 @@
-import { lookup } from "./lookup.ts";
+import { defined, lookup } from "./lookup.ts";
 import { readFileSync, statSync } from "node:fs";
 import type { Action } from "./definition.ts";
 import {
@@ -24,8 +24,7 @@ export function render(template: string, s: State, root: string, area?: Area) {
     const builtins: Record<string, unknown> = {
       workflow_dir: s.workflow.directory,
       artifacts_dir: area?.link,
-      "node.name":
-        "processor" in n && n.processor ? n.processor.name : s.current,
+      "node.name": n.processor?.name ?? s.current,
       "node.visit": s.visits[s.current],
       "sender.name": sender(s),
     };
@@ -40,9 +39,9 @@ export function render(template: string, s: State, root: string, area?: Area) {
         return print(binding.revision[field]);
     }
     if (ref === `${k}.path` && (binding || area?.outputs[k])) {
-      if (spec.storage === "managed") return spec.path!;
+      if (spec.storage === "managed") return defined(spec.path, k);
       if (spec.storage === "workspace" && (binding?.path || spec.path))
-        return workspacePath(root, binding?.path || spec.path!);
+        return workspacePath(root, binding?.path ?? defined(spec.path, k));
     }
     if (binding) {
       if (spec.storage === "inline" && (ref === k || ref === `${k}.content`))

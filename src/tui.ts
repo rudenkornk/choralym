@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui";
 import { TextRenderable } from "@opentui/core";
-import { lookup } from "./lookup.ts";
+import { defined, lookup } from "./lookup.ts";
 import { api, type Command } from "./rpc.ts";
 import { permissionName, resources } from "./permissions.ts";
 import {
@@ -60,7 +60,7 @@ function monitor(ctx: Plugin.Context, view: ReturnType<typeof workflowView>) {
       previous.revision !== state.revision &&
       previous.discussion
     )
-      void dismiss(ctx, previous).catch(() => {});
+      void dismiss(ctx, previous).catch(() => undefined);
     if (open) openTabs(ctx, newTabs(previous, state));
     if (state.status === "budget" && previous?.status !== "budget")
       ctx.ui.toast.show({
@@ -105,8 +105,8 @@ function monitor(ctx: Plugin.Context, view: ReturnType<typeof workflowView>) {
     return states.get(id)?.run;
   }
   const stop = client.events.on("changed", ({ data }) => {
-    if (data.directory === options.location?.directory)
-      void refresh(data.id).catch(() => {});
+    if (data.directory === options.location.directory)
+      void refresh(data.id).catch(() => undefined);
   });
   const stopPresent = client.events.on("present", ({ data }) => {
     const previous = states.get(data.runID)?.run;
@@ -117,7 +117,7 @@ function monitor(ctx: Plugin.Context, view: ReturnType<typeof workflowView>) {
         });
       });
   });
-  void runs().catch(() => {});
+  void runs().catch(() => undefined);
   return {
     send,
     show,
@@ -184,7 +184,7 @@ async function extension(
 ) {
   const { metric, scope } = state.block;
   const { used, limits } = lookup(state.accounts, scope);
-  const cap = limits[metric]!;
+  const cap = defined(limits[metric], metric);
   const choice = await ctx.ui.dialog.select({
     title: `${state.message} · ${quantity(metric, used[metric])}/${quantity(metric, cap)}`,
     options: [
@@ -308,7 +308,8 @@ async function run(
       : ["resume", "pause", "cancel"].includes(verb)
         ? runs.filter(unfinished)
         : runs;
-  let state = (owner && runs.find((s) => s.id === owner.id)) || candidates[0];
+  let state =
+    (owner ? runs.find((s) => s.id === owner.id) : undefined) ?? candidates[0];
   if (!state)
     return dialog.alert({ title, message: "No matching workflow runs here." });
   if (!owner && candidates.length > 1) {
@@ -401,7 +402,8 @@ async function present(
       ],
     });
     if (!choice) return;
-    const route = gate.choices.find((r) => r.value === choice)!;
+    const route = gate.choices.find((r) => r.value === choice);
+    if (!route) return;
     const text = route.text
       ? await dialog.prompt({ title: route.label })
       : undefined;
@@ -463,19 +465,21 @@ export default Plugin.define({
         const run = route.type === "session" && client.current(route.sessionID);
         if (block.closed && route.type === "session" && run) {
           try {
-            const result = JSON.parse(block.text);
+            const result: unknown = JSON.parse(block.text);
             if (
+              result &&
+              typeof result === "object" &&
+              "route" in result &&
               typeof result.route === "string" &&
               Object.keys(result).length === 1
             )
-              return new TextRenderable(
-                ctx.renderer as ConstructorParameters<typeof TextRenderable>[0],
-                {
-                  content: `→ Workflow · ${run.history.findLast((v) => v.sessionID === route.sessionID && v.route === result.route)?.label ?? result.route}`,
-                  fg: ctx.theme.text.muted,
-                },
-              );
-          } catch {}
+              return new TextRenderable(ctx.renderer, {
+                content: `→ Workflow · ${run.history.findLast((v) => v.sessionID === route.sessionID && v.route === result.route)?.label ?? result.route}`,
+                fg: ctx.theme.text.muted,
+              });
+          } catch {
+            return render.defaultRender();
+          }
         }
         return render.defaultRender();
       },
@@ -486,7 +490,9 @@ export default Plugin.define({
         message:
           error && typeof error === "object" && "message" in error
             ? String(error.message)
-            : (JSON.stringify(error) ?? String(error)),
+            : error === undefined
+              ? String(error)
+              : JSON.stringify(error),
       });
     const stop = ctx.data.on("form.replied", ({ data }) => {
       const gate = client.current(data.sessionID);

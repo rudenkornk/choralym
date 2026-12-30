@@ -1,0 +1,4 @@
+{
+  "globs": ["**/*.md", "examples/.opencode/**/*.md"],
+  "ignores": ["node_modules/**", ".direnv/**", "result/**"],
+}

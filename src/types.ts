@@ -1,3 +1,4 @@
+import { defined } from "./lookup.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Ajv } from "ajv";
@@ -127,28 +128,37 @@ async function bundle(file: string) {
       },
     ],
   });
-  if (!result.success) throw Error(result.logs.join("\n"));
-  return await result.outputs[0]!.text();
+  if (!result.success || !result.outputs[0])
+    throw Error(result.logs.map((l) => l.message).join("\n"));
+  return await result.outputs[0].text();
 }
 
 async function validator(path: string, source: string): Promise<Check> {
   if (path.endsWith(".ts")) {
-    const mod = await import(
+    const mod: unknown = await import(
       `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
     );
-    if (!(mod.default instanceof z.ZodType))
+    if (
+      !mod ||
+      typeof mod !== "object" ||
+      !("default" in mod) ||
+      !(mod.default instanceof z.ZodType)
+    )
       throw Error("Expected a default Zod schema export");
+    const schema = mod.default;
     return async (value) => {
-      await mod.default.parseAsync(value);
+      await schema.parseAsync(value);
     };
   }
-  const spec = JSON.parse(source);
-  const ajv = spec?.$schema?.includes("2020-12")
-    ? new Ajv2020({ allErrors: true })
-    : new Ajv({ allErrors: true });
+  const spec = JSON.parse(source) as boolean | { $schema?: string };
+  const ajv =
+    typeof spec === "object" && spec.$schema?.includes("2020-12")
+      ? new Ajv2020({ allErrors: true })
+      : new Ajv({ allErrors: true });
   const valid = ajv.compile(spec);
   return async (value) => {
-    if (!(await valid(value))) throw Error(ajv.errorsText(valid.errors));
+    if (!(await Promise.resolve(valid(value))))
+      throw Error(ajv.errorsText(valid.errors));
   };
 }
 
@@ -173,7 +183,7 @@ export async function validators(
       if (source === undefined) throw Error(`Missing schema: ${path}`);
       checks.set(path, await validator(path, source));
     } catch (e) {
-      throw Error(`${path}: ${e}`);
+      throw Error(`${path}: ${String(e)}`, { cause: e });
     }
   }
   async function check(key: string, spec: Artifact, value: unknown) {
@@ -185,9 +195,13 @@ export async function validators(
       )
         throw Error("Expected a filesystem artifact");
       scalar[spec.type].parse(value);
-      if (spec.schema) await checks.get(spec.schema)!(value);
+      if (spec.schema)
+        await defined(checks.get(spec.schema), spec.schema)(value);
     } catch (e) {
-      throw Error(`${key}${spec.schema ? ` (${spec.schema})` : ""}: ${e}`);
+      throw Error(
+        `${key}${spec.schema ? ` (${spec.schema})` : ""}: ${String(e)}`,
+        { cause: e },
+      );
     }
   }
   if (loading) {

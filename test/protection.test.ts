@@ -21,7 +21,7 @@ import { repository } from "../src/artifacts.ts";
 import { artifact } from "../src/types.ts";
 import { editPolicy, workspaceGuard } from "../src/workspace.ts";
 
-test("direct edits stay in the selected checkout and this visit's declared output paths", async (t) => {
+void test("direct edits stay in the selected checkout and this visit's declared output paths", async (t) => {
   const { root } = fixture(t);
   const state = join(root, "state");
   const checkout = join(state, "other");
@@ -135,7 +135,7 @@ for (const [command, file] of [
   ["touch pending; exit 1", "pending"],
   ["ln -s docs/spec pending", "pending"],
 ] as const) {
-  test(`detect protected workspace changes: ${command}`, async (t) => {
+  void test(`detect protected workspace changes: ${command}`, async (t) => {
     const { start } = fixture(t);
     const result = await start({ job: { run: ["sh", "-ec", command] } });
     assert.ok(result.status === "failure");
@@ -144,7 +144,7 @@ for (const [command, file] of [
   });
 }
 
-test("the most specific declaration owns the path, and fixed aliases share access", async (t) => {
+void test("the most specific declaration owns the path, and fixed aliases share access", async (t) => {
   const { start } = fixture(t);
   const write = ["sh", "-c", "echo revised > docs/spec"];
   assert.equal(
@@ -179,7 +179,7 @@ test("the most specific declaration owns the path, and fixed aliases share acces
   );
 });
 
-test("reject unselected workspace writes and withhold all publications", async (t) => {
+void test("reject unselected workspace writes and withhold all publications", async (t) => {
   const { start, root, files } = fixture(t);
   const result = await start(
     {
@@ -204,7 +204,7 @@ test("reject unselected workspace writes and withhold all publications", async (
   assert.equal(readFileSync(join(root, "docs/spec"), "utf8"), "revised\n");
 });
 
-test("protect dynamic paths after publication and reject a collision before capturing a response", async (t) => {
+void test("protect dynamic paths after publication and reject a collision before capturing a response", async (t) => {
   const { start, root } = fixture(t);
   const create = (path: string) => ({
     run: [
@@ -226,7 +226,7 @@ test("protect dynamic paths after publication and reject a collision before capt
   assert.match(result.message, /integrity violation.*report.txt/);
 });
 
-test("an invalid agent response cannot trigger repairs after damaging protected files", async (t) => {
+void test("an invalid agent response cannot trigger repairs after damaging protected files", async (t) => {
   let calls = 0;
   const { start, root } = fixture(t, {
     async create() {
@@ -251,7 +251,7 @@ test("an invalid agent response cannot trigger repairs after damaging protected 
   assert.equal(calls, 1);
 });
 
-test(
+void test(
   "a paused script cannot establish a new baseline on retry",
   { timeout: 5000 },
   async (t) => {

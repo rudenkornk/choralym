@@ -1,4 +1,4 @@
-import { lookup } from "./lookup.ts";
+import { defined, lookup } from "./lookup.ts";
 import { randomUUID } from "node:crypto";
 import type { Workflow, Action } from "./definition.ts";
 import type { Bindings } from "./artifacts.ts";
@@ -52,7 +52,8 @@ export type Result = {
 };
 export function select(node: Action, result: Result) {
   const routes = edges(node);
-  if (result.route === undefined && routes.length === 1) return routes[0]!;
+  if (result.route === undefined && routes.length === 1)
+    return defined(routes[0], "route");
   if (result.route && Object.hasOwn(node.routes, result.route))
     return lookup(node.routes, result.route);
   throw Error(`Unexpected route: ${result.route}`);
@@ -61,7 +62,7 @@ function participant(state: State, key: string, visit: number): Sender {
   if (outcome(key)) return { node: key, visit };
   const node = lookup(state.workflow.nodes, key);
   return {
-    node: "processor" in node && node.processor ? node.processor.name : key,
+    node: node.processor?.name ?? key,
     visit,
     ...("agent" in node
       ? { agent: node.agent }
@@ -94,7 +95,7 @@ export function move(state: State, edge: Edge, result: Result) {
     delete state.dialogue;
   }
   if (sent) {
-    const text = result.message!;
+    const text = defined(result.message, "outgoing message");
     state.dialogue = state.dialogue
       ? {
           ...state.dialogue,

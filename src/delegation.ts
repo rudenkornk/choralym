@@ -61,7 +61,7 @@ export function catalog(
   permits: (name: string) => boolean,
 ) {
   const heading = "\n\nAvailable subagents:\n";
-  const [intro, entries = ""] = description.split(heading);
+  const [intro = "", entries = ""] = description.split(heading);
   const native = entries.split(/\n(?=- )/).filter((entry) => {
     const name = /^- (.+?): /.exec(entry)?.[1];
     return (

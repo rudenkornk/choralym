@@ -77,12 +77,14 @@ export function worktrees(
         [...args, operation],
         { cwd: root, timeout: 120_000 },
         (error, stdout, stderr) => {
-          if (error)
-            return reject(
+          if (error) {
+            reject(
               Error(
                 `${driver.name} ${operation}: ${stderr.trim() || error.message}`,
               ),
             );
+            return;
+          }
           try {
             resolve(operation === "remove" ? undefined : JSON.parse(stdout));
           } catch {
@@ -92,10 +94,11 @@ export function worktrees(
           }
         },
       );
-      child.stdin!.on("error", (error: NodeJS.ErrnoException) => {
+      if (!child.stdin) throw Error("Missing driver input pipe");
+      child.stdin.on("error", (error: NodeJS.ErrnoException) => {
         if (error.code !== "EPIPE") reject(error);
       });
-      child.stdin!.end(
+      child.stdin.end(
         JSON.stringify({
           version: 1,
           root,
@@ -140,7 +143,7 @@ export function worktrees(
     publish,
     async remove(state: Worktrees, key: string) {
       await invoke("remove", { name: key, ...state.trees[key] });
-      delete state.trees[key];
+      Reflect.deleteProperty(state.trees, key);
     },
   };
 }

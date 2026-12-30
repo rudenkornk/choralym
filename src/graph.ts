@@ -1,3 +1,4 @@
+import { defined, lookup } from "./lookup.ts";
 import { LineCounter, parseDocument } from "yaml";
 import { z } from "zod";
 import {
@@ -149,7 +150,7 @@ type Bound<T> = T extends { routes: unknown }
   ? Omit<T, "routes" | "workspace"> &
       (T extends { workspace: unknown }
         ? { workspace: z.infer<typeof mode>; worktree?: string }
-        : {}) & {
+        : unknown) & {
         routes: Record<string, Edge>;
         processor?: { name: string; index: number };
       }
@@ -194,12 +195,12 @@ function checkMessages(
     const key = `${id}/${present}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const n = nodes[id]!;
+    const n = lookup(nodes, id);
     if (!present && n.inputs.includes("$message"))
       fail(id, "Required $message may be unavailable");
     if (
       present &&
-      !("processor" in n && n.processor) &&
+      !n.processor &&
       !n.inputs.some((k) => inputName(k) === "$message")
     )
       fail(id, "Incoming message needs a $message or $message? input");
@@ -279,7 +280,8 @@ export function compile(source: string, file = "workflow.yaml") {
         item &&
         typeof item === "object" &&
         "range" in item &&
-        Array.isArray(item.range)
+        Array.isArray(item.range) &&
+        typeof item.range[0] === "number"
       ) {
         offset = item.range[0];
         break;
@@ -293,7 +295,7 @@ export function compile(source: string, file = "workflow.yaml") {
   if (yaml.errors.length) throw Error(`${file}: ${yaml.errors.join("\n")}`);
   const parsed = definition.safeParse(yaml.toJS({ maxAliasCount: 0 }));
   if (!parsed.success) {
-    let issue = parsed.error.issues[0]!;
+    let issue = defined(parsed.error.issues[0], "validation error");
     const path = [...issue.path];
     while (issue.code === "invalid_union" && issue.errors.length) {
       const alternatives = issue.errors.toSorted((a, b) => a.length - b.length);
@@ -334,7 +336,7 @@ export function compile(source: string, file = "workflow.yaml") {
   function invalid(id: string, message: string): never {
     const parts = id.split(":");
     return fail(
-      parts.length === 1 ? ["nodes", id] : ["processors", parts.at(-1)!],
+      parts.length === 1 ? ["nodes", id] : ["processors", parts.at(-1) ?? id],
       message,
     );
   }
@@ -364,11 +366,12 @@ export function compile(source: string, file = "workflow.yaml") {
       const target = application?.overrides[route] ?? declared;
       if (!target) invalid(id, `Unbound route: ${route}`);
       const continuation = target === "$continue";
-      const destination = continuation ? application!.resume : target;
+      const destination = continuation
+        ? defined(application, "processor context").resume
+        : target;
       let to = destination;
-      for (let i = (through?.length ?? 0) - 1; i >= 0; i--) {
-        const inst = through![i]!,
-          p = processors[inst.use],
+      for (const [i, inst] of [...(through ?? []).entries()].reverse()) {
+        const p = processors[inst.use],
           stack = application?.stack ?? [];
         if (!p) invalid(id, `Unknown processor: ${inst.use}`);
         if (stack.includes(inst.use))

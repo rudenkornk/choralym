@@ -20,7 +20,7 @@ const tool = {
   },
 };
 
-test("restore a private session on chat and pin the inherited model including its default variant", async () => {
+void test("restore a private session on chat and pin the inherited model including its default variant", async () => {
   const hooks = new Map<string, (event: unknown) => Promise<void>>();
   const scope: Scope = {
     prefix: `wf_${randomUUID()}_`,
@@ -94,7 +94,7 @@ test("restore a private session on chat and pin the inherited model including it
   );
 });
 
-test("enforce the current policy on native resources and nested tools without granting native permissions", async () => {
+void test("enforce the current policy on native resources and nested tools without granting native permissions", async () => {
   const hooks = new Map<string, (event: unknown) => Promise<void>>();
   const hook = hooks.set.bind(hooks);
   const before = (tool: string, sessionID = "worker") =>
@@ -215,7 +215,7 @@ test("enforce the current policy on native resources and nested tools without gr
   await before("grep");
 });
 
-test("accept steering within the workflow turn but never a later chat reply", async () => {
+void test("accept steering within the workflow turn but never a later chat reply", async () => {
   const hooks = new Map<string, (event: unknown) => Promise<void>>();
   const user = (id: string) => ({ type: "user", id });
   const reply = (text: string) => ({
@@ -287,7 +287,7 @@ test("accept steering within the workflow turn but never a later chat reply", as
   await assert.rejects(adapter.turn("id", "write"), /Cannot match/);
 });
 
-test("only workflow sessions and their helpers inherit the role's instruction settings", async () => {
+void test("only workflow sessions and their helpers inherit the role's instruction settings", async () => {
   const hooks = new Map<string, (event: unknown) => Promise<void>>();
   const adapter = await workflowSessions({
     tool,
@@ -317,7 +317,7 @@ test("only workflow sessions and their helpers inherit the role's instruction se
   }
 });
 
-test("match the active turn and each helper round across native compactions", async () => {
+void test("match the active turn and each helper round across native compactions", async () => {
   const delivered = {
     type: "session.inbox.delivered",
     data: { inboxID: "task" },
@@ -333,7 +333,7 @@ test("match the active turn and each helper round across native compactions", as
   };
   type Event = { type: string; id?: string; data?: object };
   async function run(events: Event[], tail: object[] = []) {
-    const observed = Promise.withResolvers<void>();
+    const observed: PromiseWithResolvers<void> = Promise.withResolvers();
     let signal: AbortSignal;
     const adapter = await workflowSessions({
       tool,
@@ -463,7 +463,7 @@ test("match the active turn and each helper round across native compactions", as
   );
 });
 
-test("delegation is scoped to the node and requires the matching child report", async () => {
+void test("delegation is scoped to the node and requires the matching child report", async () => {
   const scope: Scope = {
     prefix: `wf_${randomUUID()}_`,
     locals: {
