@@ -1,0 +1,76 @@
+start: request
+budget:
+  visits: 25
+artifacts:
+  announcement: text
+  headline: text
+processors:
+  measure:
+    run: [node, "${workflow_dir}/measure.mjs"]
+    inputs: [headline]
+    routes:
+      valid: $continue
+      shorten:
+        outputs: [$response:$message]
+permission_presets:
+  text:
+    rules:
+      - { action: "*", resource: "*", effect: deny }
+agents:
+  writer:
+    model_profile: balanced
+    permissions:
+      preset: text
+      rules:
+        - { action: present_decision, resource: "*", effect: allow }
+    persistent: true
+    interactive: true
+  reader:
+    model_profile: light
+    consult: [writer]
+    permissions:
+      preset: text
+      rules:
+        - { action: consult, resource: writer, effect: allow }
+nodes:
+  request:
+    human:
+      message: What announcement needs a headline?
+    routes:
+      submit:
+        label: Enter announcement
+        input: text
+        outputs: [$response:announcement]
+        to: draft
+      cancel: $failure
+  draft:
+    agent: writer
+    prompt: draft.md
+    inputs: [announcement, "$message?"]
+    outputs: [$response:headline]
+    routes:
+      ready:
+        to: review
+        through:
+          - use: measure
+            routes: { shorten: draft }
+  review:
+    agent: reader
+    inputs: [announcement, headline]
+    prompt: review.md
+    routes:
+      accept: decide
+      revise: { to: draft, outputs: [$response:$message] }
+  decide:
+    inputs: [headline]
+    human:
+      message: "${headline.content}"
+      discuss: writer
+    routes:
+      approve: { label: Approve, to: $success }
+      reject: { label: Reject, to: $failure }
+      revise:
+        label: Request revision
+        input: text
+        to: draft
+        outputs: [$response:$message]
