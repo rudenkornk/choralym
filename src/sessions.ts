@@ -1,5 +1,4 @@
 import { defined } from "./lookup.ts";
-import { provider, endpoint, requireSubscription } from "./provider.ts";
 import type { Plugin } from "@opencode/plugin";
 import { realpathSync } from "node:fs";
 import { resolve, relative, isAbsolute } from "node:path";
@@ -13,7 +12,13 @@ import {
   type Policy,
 } from "./permissions.ts";
 import { trackTurn } from "./reply.ts";
-import { agentID, isPrivate, type Model, type Scope } from "./roles.ts";
+import {
+  agentID,
+  isPrivate,
+  modelSelector,
+  type Model,
+  type Scope,
+} from "./roles.ts";
 import type { Registry } from "./registry.ts";
 import type { Meter } from "./meter.ts";
 import { catalog, childRole, delegate, publicName } from "./delegation.ts";
@@ -304,17 +309,12 @@ export async function workflowSessions(
     )
       throw new Error("Private workflow agent");
     if (!role) return;
-    await requireSubscription(ctx);
     if (
-      event.model.providerID !== provider ||
-      (event.kind === "primary" &&
-        (event.agent !== agentID(role.scope, role.name) ||
-          !sameModel(event.model, role.model))) ||
-      event.baseURL !== endpoint
+      event.kind === "primary" &&
+      (event.agent !== agentID(role.scope, role.name) ||
+        !sameModel(event.model, role.model))
     ) {
-      throw new Error(
-        `Unexpected ${event.kind} model or endpoint for ${role.name}`,
-      );
+      throw new Error(`Unexpected agent or model for ${role.name}`);
     }
     const task = assignments.get(
       parents.get(event.sessionID) ?? event.sessionID,
@@ -406,19 +406,17 @@ export async function workflowSessions(
   const idle = deny(["edit", "shell", "execute", "question", "subagent"]);
 
   async function create(role: Role) {
-    await requireSubscription(ctx);
     const { providerID, id, variant } = role.model;
     const models = await ctx.model.list();
     const model = models.data.find(
       (m) => m.providerID === providerID && m.id === id,
     );
     if (
-      providerID !== provider ||
       !model?.enabled ||
       (variant !== undefined && !model.variants.some((v) => v.id === variant))
     ) {
       throw new Error(
-        `Unavailable workflow model: ${providerID}/${id}#${variant}`,
+        `Unavailable workflow model: ${modelSelector(role.model)}`,
       );
     }
     await registry?.start(role.scope);

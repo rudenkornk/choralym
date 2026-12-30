@@ -25,7 +25,7 @@ function fixture(t: TestContext) {
     { id: "build", mode: "primary" },
   ] as const;
   const defaults = roleDefaults.parse({
-    model_profiles: { strong: "openai/strong-fast#medium" },
+    model_profiles: { strong: "openrouter/vendor/strong-fast#medium" },
     agents: {
       writer: {
         model_profile: "strong",
@@ -57,9 +57,13 @@ void test("native agents require no plugin entry; settings replace rather than m
   const { resolve } = fixture(t);
   const { agents, scope } = resolve(["reader", "writer"]);
   assert.equal(agents.reader!.model.id, "native");
-  assert.equal(agents.writer!.model.variant, "medium");
+  assert.deepEqual(agents.writer!.model, {
+    providerID: "openrouter",
+    id: "vendor/strong-fast",
+    variant: "medium",
+  });
   assert.equal(agents.writer!.tab, true);
-  assert.equal(scope.helpers.explore!.model?.id, "strong-fast");
+  assert.deepEqual(scope.helpers.explore!.model, agents.writer!.model);
   assert.equal(agentID(scope, "writer"), "writer");
   const reset = resolve(["writer"], { writer: {} }).agents.writer!;
   assert.equal(reset.model.id, "native");
@@ -67,10 +71,14 @@ void test("native agents require no plugin entry; settings replace rather than m
   assert.deepEqual(reset.policy, []);
   assert.throws(() => resolve(["explore"]), /only run as a subagent/);
   assert.throws(() => resolve(["build"]), /requires/);
+  assert.throws(
+    () => resolve(["reader"], { reader: { model_profile: "missing" } }),
+    /Unknown model profile: missing/,
+  );
   assert.equal(
     resolve(["build"], { build: { model_profile: "strong" } }).agents.build!
       .model.id,
-    "strong-fast",
+    "vendor/strong-fast",
   );
 });
 
