@@ -1,0 +1,9 @@
+{
+  "endOfLine": "lf",
+  "overrides": [
+    {
+      "files": ["*.yaml", "*.yml"],
+      "options": { "printWidth": 120 }
+    }
+  ]
+}
