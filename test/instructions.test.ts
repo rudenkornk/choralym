@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { SessionRequest } from "@opencode/plugin/promise/session";
-import { instructionFilter } from "../instructions.ts";
+import { instructionFilter } from "../src/instructions.ts";
 
 const text = (text: string) => ({ type: "text" as const, text });
 const section = (path: string, body: string) =>

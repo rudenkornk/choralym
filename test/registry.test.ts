@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { workflowRegistry } from "../registry.ts";
-import type { Scope } from "../roles.ts";
+import { workflowRegistry } from "../src/registry.ts";
+import type { Scope } from "../src/roles.ts";
 
 test("keep workflow allowances out of native permissions across registry reloads", async () => {
   const scope: Scope = {

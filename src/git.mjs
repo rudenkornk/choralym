@@ -19,7 +19,7 @@ function run() {
   const project = join(checkout, relative(repo, realpathSync(root)));
   if (op === "publish" && name === "$root") {
     const commit = git(root, "rev-parse", "--verify", "HEAD^{commit}");
-    git(root, "update-ref", `refs/opencode-workflows/${run_id}/base`, commit);
+    git(root, "update-ref", `refs/choralym/${run_id}/base`, commit);
     return { commit };
   }
   if (path && path !== project)
@@ -40,7 +40,7 @@ function run() {
     throw Error(`Unrecognized worktree: ${checkout}`);
   const owner = join(
     git(checkout, "rev-parse", "--absolute-git-dir"),
-    "workflow-owner",
+    "choralym-owner",
   );
   const identity = `${run_id}/${name}`;
   if (create) writeFileSync(owner, identity, { flag: "wx" });
@@ -60,7 +60,7 @@ function run() {
     git(
       root,
       "update-ref",
-      `refs/opencode-workflows/${run_id}/published/${commit}`,
+      `refs/choralym/${run_id}/published/${commit}`,
       commit,
     );
     return { commit };

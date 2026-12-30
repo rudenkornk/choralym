@@ -1,4 +1,4 @@
-import type { Workflow } from "../definition.ts";
+import type { Workflow } from "../src/definition.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -8,8 +8,8 @@ import {
   answer,
   move,
   discussionAgent,
-} from "../engine.ts";
-import { compile } from "../graph.ts";
+} from "../src/engine.ts";
+import { compile } from "../src/graph.ts";
 const workflow = {
   ...compile(`start: ask
 nodes:

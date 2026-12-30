@@ -25,7 +25,7 @@ export const globalSettings = roleDefaults.extend({
 });
 
 export function loadSettings(config = configHome()) {
-  const path = join(config, "opencode/workflows.yaml");
+  const path = join(config, "opencode/choralym.yaml");
   try {
     return globalSettings.parse(
       parse(readFileSync(path, "utf8"), { maxAliasCount: 0 }),
@@ -67,7 +67,7 @@ export function workflows(
   let current = resolve(directory);
   const boundary = resolve(project);
   while (true) {
-    collect("local", join(current, ".opencode/workflows"));
+    collect("local", join(current, ".opencode/choralym/workflows"));
     if (
       current === boundary ||
       relative(boundary, current).split("/")[0] === ".."
@@ -75,7 +75,7 @@ export function workflows(
       break;
     current = dirname(current);
   }
-  collect("global", join(config, "opencode/workflows"));
+  collect("global", join(config, "opencode/choralym/workflows"));
   return found;
 }
 

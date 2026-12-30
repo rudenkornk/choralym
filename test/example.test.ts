@@ -10,13 +10,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { globalSettings, loadWorkflow, workflows } from "../definition.ts";
-import { runner } from "../runner.ts";
-import { conversations, newTabs } from "../navigation.ts";
-import { approvalPrefix, decision } from "../approval.ts";
-import type { Role, Sessions } from "../sessions.ts";
+import { globalSettings, loadWorkflow, workflows } from "../src/definition.ts";
+import { runner } from "../src/runner.ts";
+import { conversations, newTabs } from "../src/navigation.ts";
+import { approvalPrefix, decision } from "../src/approval.ts";
+import type { Role, Sessions } from "../src/sessions.ts";
 
-const root = fileURLToPath(new URL("../example/", import.meta.url));
+const root = fileURLToPath(new URL("../examples/", import.meta.url));
 const examples = workflows(root, root, join(root, "config"));
 const defaults = globalSettings.parse({
   model_profiles: {
@@ -49,7 +49,7 @@ nodes:
       `import fs from "node:fs";fs.writeFileSync(JSON.parse(fs.readFileSync(process.env.WORKFLOW_CONTEXT)).outputs.result.path,"${marker}:" + process.cwd())`,
     );
   };
-  install(join(base, "opencode/workflows/demo"), "global");
+  install(join(base, "opencode/choralym/workflows/demo"), "global");
   const load = () => loadWorkflow(workflows(cwd, cwd, base), "demo");
   const open = () => runner(cwd, {} as Sessions, base);
   const gate = await open().execute({
@@ -58,7 +58,7 @@ nodes:
   });
   assert.ok(gate?.status === "waiting");
   assert.equal(gate.name, "global:demo");
-  install(join(cwd, ".opencode/workflows/demo"), "local");
+  install(join(cwd, ".opencode/choralym/workflows/demo"), "local");
   assert.equal(load().name, "local:demo");
   const result = await open().execute({
     action: "answer",

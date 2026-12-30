@@ -235,8 +235,8 @@ for (const fixture of [
       cfg = join(dir, ".config/opencode"),
       wf =
         scenario === "global"
-          ? join(cfg, "workflows/test")
-          : join(root, ".opencode/workflows/test");
+          ? join(cfg, "choralym/workflows/test")
+          : join(root, ".opencode/choralym/workflows/test");
     const events = [];
     const notice = "This workflow sets the agent and model.";
     const read = (path) => readFileSync(path, "utf8");
@@ -257,7 +257,7 @@ for (const fixture of [
       assert.fail(`Expected ${phrase}:\n${content}`);
     }
     function checkpoints() {
-      const base = join(dir, ".local/state/opencode-workflows");
+      const base = join(dir, ".local/state/choralym");
       const project = join(base, readdirSync(base)[0]);
       return readdirSync(project).map((id) =>
         join(project, id, "checkpoint.json"),
@@ -327,41 +327,42 @@ for (const fixture of [
       );
     mkdirSync(join(wf, "agents"), { recursive: true });
     const copy = join(dir, "plugin");
-    mkdirSync(copy);
+    mkdirSync(join(copy, "src"), { recursive: true });
+    copyFileSync(join(plugin, "package.json"), join(copy, "package.json"));
     const production = ["stock", "auth"].includes(scenario);
-    for (const f of readdirSync(plugin))
+    for (const f of readdirSync(join(plugin, "src")))
       if (
         (production || f !== "provider.ts") &&
-        /\.tsx?$|^package.json$|^git\.mjs$/.test(f)
+        /\.tsx?$|^git\.mjs$/.test(f)
       )
-        copyFileSync(join(plugin, f), join(copy, f));
+        copyFileSync(join(plugin, "src", f), join(copy, "src", f));
     symlinkSync(join(plugin, "node_modules"), join(copy, "node_modules"));
     if (!production)
       writeFileSync(
-        join(copy, "provider.ts"),
+        join(copy, "src/provider.ts"),
         `export const provider='fixture',endpoint=${JSON.stringify(endpoint)};export async function requireSubscription(){}`,
       );
-    writeFileSync(join(cfg, "opencode-workflows.path"), copy);
+    writeFileSync(join(cfg, "choralym.path"), copy);
     if (isolated)
       writeFileSync(
-        join(cfg, "workflows.yaml"),
+        join(cfg, "choralym.yaml"),
         `worktree_drivers:
   external:
     directories: ["~/project/**"]
-    command: [node, ${JSON.stringify(join(copy, "git.mjs"))}]
+    command: [node, ${JSON.stringify(join(copy, "src/git.mjs"))}]
     instructions: Use the configured driver.
 `,
       );
     if (scenario === "global")
       writeFileSync(
-        join(cfg, "workflows.yaml"),
+        join(cfg, "choralym.yaml"),
         "model_profiles: {selected: fixture/scripted}",
       );
     writeFileSync(
       join(cfg, "opencode.json"),
       JSON.stringify({
         update: "disable",
-        plugins: [provider, "{file:./opencode-workflows.path}"],
+        plugins: [provider, "{file:./choralym.path}"],
         permissions: ["managed", "protect"].includes(scenario)
           ? [{ action: "external_directory", resource: "*", effect: "allow" }]
           : undefined,
@@ -553,8 +554,8 @@ for (const fixture of [
     writeFileSync(join(wf, "workflow.yaml"), JSON.stringify(graph));
     if (scenario === "picker") symlinkSync(wf, join(wf, "../another"));
     if (scenario === "request" || scenario === "picker") {
-      mkdirSync(join(cfg, "workflows"), { recursive: true });
-      symlinkSync(wf, join(cfg, "workflows/other"));
+      mkdirSync(join(cfg, "choralym/workflows"), { recursive: true });
+      symlinkSync(wf, join(cfg, "choralym/workflows/other"));
     }
     async function launch(cmd) {
       tm(
@@ -593,18 +594,18 @@ for (const fixture of [
     }
     async function command(cmd) {
       tm("send-keys", cmd);
-      if (cmd === "/workflow") {
-        await screen("/workflow Manage workflows");
+      if (cmd === "/choralym") {
+        await screen("/choralym Manage workflows");
         tm("send-keys", "Enter");
-        await screen("/workflow Manage workflows", false);
+        await screen("/choralym Manage workflows", false);
       }
       tm("send-keys", "Enter");
     }
     await launch(
       isolated ||
         ["request", "picker", "global", "worktrees"].includes(scenario)
-        ? "/workflow"
-        : "/workflow test",
+        ? "/choralym"
+        : "/choralym test",
     );
     if (scenario === "picker") {
       const menu = await screen("Start workflow");
@@ -632,15 +633,15 @@ for (const fixture of [
       assert.deepEqual(before.block, { scope: "node:task", metric: "tokens" });
       assert.equal(before.usage.accounts.workflow.used.tokens, 210);
       if (scenario === "budget-cancel") {
-        await command("/workflow cancel");
+        await command("/choralym cancel");
         await screen("local:test: cancelled");
         assert.equal(events.length, 1);
         return;
       }
       if (scenario === "budget-restart") {
         tm("kill-server");
-        await launch("/workflow resume");
-      } else await command("/workflow budget");
+        await launch("/choralym resume");
+      } else await command("/choralym budget");
       await screen("Extend to 260");
       tm("send-keys", "Enter");
       if (scenario === "budget-restart") {
@@ -657,7 +658,7 @@ for (const fixture of [
       assert.equal(read(after.bindings.answer.path), "EMERALD");
       tm("send-keys", "Enter");
       await screen("local:test: success", false);
-      await command("/workflow status");
+      await command("/choralym status");
       await screen("420/260");
       return;
     }
@@ -666,7 +667,7 @@ for (const fixture of [
       const old = JSON.parse(read(checkpoint()));
       assert.equal(read(old.bindings.answer.path), "LIME");
       tm("kill-server");
-      await launch("/workflow");
+      await launch("/choralym");
       await screen("1. Accept");
       tm("send-keys", "1", "Enter");
       await screen("local:test: success");
@@ -683,7 +684,7 @@ for (const fixture of [
       await screen("1. Accept");
       tm("kill-server");
       rmSync(join(wf, "schema.ts"));
-      await launch("/workflow resume");
+      await launch("/choralym resume");
       await screen("1. Accept");
       tm("send-keys", "1", "Enter");
     }
@@ -695,18 +696,18 @@ for (const fixture of [
       const short = first.id.slice(0, 8);
       tm("send-keys", "Escape");
       await screen(question, false);
-      await command("/workflow pause");
+      await command("/choralym pause");
       await screen(`local:test: paused #${short}`);
       const saved = read(firstPath);
       tm("send-keys", "Enter");
       await screen("local:test: paused", false);
-      await command("/workflow new test");
+      await command("/choralym new test");
       await screen(question);
       const secondPath = checkpoints().find((path) => path !== firstPath);
       const second = JSON.parse(read(secondPath));
       assert.notEqual(first.sessions.developer, second.sessions.developer);
       tm("kill-server");
-      await launch("/workflow");
+      await launch("/choralym");
       const menu = await screen(`#${short}`);
       assert.ok(menu.includes(`#${second.id.slice(0, 8)}`));
       assert.match(menu, /New run/);
@@ -715,22 +716,22 @@ for (const fixture of [
       assert.equal(read(firstPath), saved);
       tm("send-keys", "Enter");
       await screen("local:test: paused", false);
-      await command("/workflow resume");
+      await command("/choralym resume");
       await screen(question);
       tm("send-keys", "2", "Enter");
       await screen(`local:test: failure #${short}`);
       assert.deepEqual(JSON.parse(read(secondPath)), second);
       tm("send-keys", "Enter");
       await screen("local:test: failure", false);
-      await command("/workflow test");
+      await command("/choralym test");
       await screen(question);
       tm("send-keys", "Escape");
       await screen(question, false);
-      await command("/workflow cancel");
+      await command("/choralym cancel");
       await screen(`local:test: cancelled #${second.id.slice(0, 8)}`);
       tm("send-keys", "Enter");
       await screen("local:test: cancelled", false);
-      await command("/workflow list");
+      await command("/choralym list");
       const list = await screen("New run");
       assert.match(list, /failure/);
       assert.match(list, /cancelled/);
@@ -740,7 +741,7 @@ for (const fixture of [
     }
     if (scenario === "pause-consult") {
       await screen("Developer · Scripted · Consultation");
-      await command("/workflow pause");
+      await command("/choralym pause");
       await screen("local:test: paused");
       const saved = JSON.parse(read(checkpoint()));
       assert.ok(saved.paused && saved.pending);
@@ -749,28 +750,28 @@ for (const fixture of [
       assert.equal(events.length, 3);
       tm("send-keys", "Enter");
       await screen("local:test: paused", false);
-      await command("/workflow cancel");
+      await command("/choralym cancel");
       await screen("local:test: cancelled");
       return;
     }
     if (scenario === "pause") {
       await screen("Developer · Scripted · Assignment");
-      await command("/workflow new");
+      await command("/choralym new");
       await screen("already running");
       tm("send-keys", "Enter");
       await screen("already running", false);
-      await command("/workflow pause");
+      await command("/choralym pause");
       await screen("local:test: paused");
       assigned.resolve();
       const saved = JSON.parse(read(checkpoint()));
       assert.ok(saved.paused && saved.pending);
       tm("kill-server");
-      await launch("/workflow test");
+      await launch("/choralym test");
       await screen("local:test: paused");
       assert.deepEqual(JSON.parse(read(checkpoint())), saved);
       tm("send-keys", "Enter");
       await screen("local:test: paused", false);
-      await command("/workflow resume");
+      await command("/choralym resume");
       await screen("Retry task?");
       tm("send-keys", "Enter");
       await screen("local:test: success");
@@ -799,7 +800,7 @@ for (const fixture of [
         metric: "consultations",
       });
       assert.equal(suspended.history[1].consultations.length, 1);
-      await command("/workflow resume");
+      await command("/choralym resume");
       await screen("Extend to 2");
       tm("send-keys", "Enter");
     }
@@ -810,14 +811,14 @@ for (const fixture of [
       await screen(" Developer · Scripted · Discussion");
       tm("send-keys", "Use caching", "Enter");
       await screen("Got it");
-      tm("send-keys", "/workflow resume", "Enter");
+      tm("send-keys", "/choralym resume", "Enter");
       await screen("1. proceed");
       tm("send-keys", "1", "Enter");
     }
     if (scenario === "discussion") {
       await screen("local:test / gate ◉");
       const label = isolated ? "Designer @ dev" : "Designer";
-      tm("send-keys", "/workflow resume", "Enter");
+      tm("send-keys", "/choralym resume", "Enter");
       await screen("3. Type your own answer");
       const revision = JSON.parse(read(checkpoint())).revision;
       tm("send-keys", "3", "Enter");
@@ -832,7 +833,7 @@ for (const fixture of [
       await screen("3. Type your own answer");
       tm("send-keys", "Escape");
       await screen(` ${label} · Scripted · Discussion`);
-      tm("send-keys", "/workflow resume", "Enter");
+      tm("send-keys", "/choralym resume", "Enter");
       await screen("3. Type your own answer");
       assert.equal(JSON.parse(read(checkpoint())).revision, revision);
       tm("send-keys", "2", "Enter");
@@ -845,7 +846,7 @@ for (const fixture of [
     if (scenario === "replay") {
       tm("kill-server");
       writeFileSync(checkpoint(), pending);
-      await launch("/workflow resume");
+      await launch("/choralym resume");
       await screen("Retry task?");
       tm("send-keys", "Enter");
       await screen("local:test: success");
@@ -917,7 +918,7 @@ for (const fixture of [
         );
         tm("send-keys", "Escape");
         await screen("local:test: success", false);
-        await command("/workflow cleanup");
+        await command("/choralym cleanup");
         await screen("Remove worktrees for");
         tm("send-keys", "Enter");
         await screen("local:test: success");
@@ -978,8 +979,8 @@ for (const fixture of [
       await screen("Switch session", false);
       tm("send-keys", "Enter");
       await screen(notice);
-      tm("send-keys", "/workflow history");
-      await screen("/workflow history");
+      tm("send-keys", "/choralym history");
+      await screen("/choralym history");
       tm("send-keys", "Enter");
       await screen("Open requester session");
       tm("send-keys", "designer", "Enter");

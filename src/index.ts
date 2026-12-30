@@ -15,16 +15,16 @@ type Location = {
 };
 // Each location loads its own copy of this module, but hooks must run in the session's location.
 const server = globalThis as typeof globalThis & {
-  workflowLocations?: Map<string, Location>;
-  workflowLoading?: Map<string, string>;
+  choralymLocations?: Map<string, Location>;
+  choralymLoading?: Map<string, string>;
 };
-const locations = (server.workflowLocations ??= new Map());
-const loading = (server.workflowLoading ??= new Map());
+const locations = (server.choralymLocations ??= new Map());
+const loading = (server.choralymLoading ??= new Map());
 
 async function participants(ctx: Plugin.Context, directory: string) {
   if (!locations.has(directory)) {
     // On 2.4.1 session creation alone doesn't load destination plugins. Command dispatch does.
-    const name = `workflow-init-${crypto.randomUUID()}`;
+    const name = `choralym-init-${crypto.randomUUID()}`;
     loading.set(directory, name);
     let session;
     try {
@@ -48,7 +48,7 @@ function pending(id: string) {
 }
 
 export default Plugin.define({
-  id: "workflows",
+  id: "choralym",
   async setup(ctx) {
     const root = ctx.location.directory;
     const discover = () => workflows(root, ctx.location.project.directory);

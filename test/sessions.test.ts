@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { workflowSessions, type Role } from "../sessions.ts";
-import type { Scope } from "../roles.ts";
+import { workflowSessions, type Role } from "../src/sessions.ts";
+import type { Scope } from "../src/roles.ts";
 
 const role: Role = {
   name: "writer",

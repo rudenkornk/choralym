@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin";
 import { requestResult } from "./result.ts";
-import { workflowSessions, type Role } from "../sessions.ts";
+import { workflowSessions, type Role } from "../src/sessions.ts";
 import { probe } from "./rpc.ts";
 
 const instructions = `Return an object with just one key, "marker". Its value is the workflow marker supplied in this conversation,
@@ -35,7 +35,7 @@ function check(result: unknown, expected: string | null) {
 }
 
 export default Plugin.define({
-  id: "workflow-probe",
+  id: "choralym-probe",
   async setup(ctx) {
     const sessions = await workflowSessions(ctx);
     const pending = new Map<string, string>();

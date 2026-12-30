@@ -13,13 +13,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stringify } from "yaml";
-import { loadWorkflow } from "../definition.ts";
-import { runner } from "../runner.ts";
-import type { Sessions } from "../sessions.ts";
-import { store } from "../store.ts";
-import { repository } from "../artifacts.ts";
-import { artifact } from "../types.ts";
-import { editPolicy, workspaceGuard } from "../workspace.ts";
+import { loadWorkflow } from "../src/definition.ts";
+import { runner } from "../src/runner.ts";
+import type { Sessions } from "../src/sessions.ts";
+import { store } from "../src/store.ts";
+import { repository } from "../src/artifacts.ts";
+import { artifact } from "../src/types.ts";
+import { editPolicy, workspaceGuard } from "../src/workspace.ts";
 
 test("direct edits stay in the selected checkout and this visit's declared output paths", async (t) => {
   const { root } = fixture(t);

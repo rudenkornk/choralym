@@ -5,7 +5,7 @@ const errors = {
 } as const;
 
 export const probe = Rpc.define({
-  id: "workflow-probe",
+  id: "choralym-probe",
   methods: {
     start: {
       input: { type: "object", additionalProperties: false },
