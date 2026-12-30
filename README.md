@@ -1,4 +1,4 @@
-# Choralym
+# ![Choralym](docs/assets/choralym.webp)
 
 Choralym is an OpenCode plugin for running scripts, agent assignments and human decisions in sequence.
 Define the steps and their possible outcomes in `workflow.yaml`.
