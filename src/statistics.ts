@@ -6,9 +6,9 @@ export function quantity(metric: Metric, value: number) {
   const s = Math.floor(value / 1000);
   if (!s) return `${value}ms`;
   return [
-    Math.floor(s / 3600) + "h",
-    (Math.floor(s / 60) % 60) + "m",
-    (s % 60) + "s",
+    `${Math.floor(s / 3600)}h`,
+    `${Math.floor(s / 60) % 60}m`,
+    `${s % 60}s`,
   ]
     .filter((x) => x !== "0h" && x !== "0m" && x !== "0s")
     .join("");
@@ -27,13 +27,15 @@ export function summary(used: Counts, limits?: Limits) {
   return `${tokens} weighted tokens · ${time}\n${visits} visits · ${consultations} consultations\n${used.requests} requests · ${used.delegations} delegations`;
 }
 function table(rows: string[][]) {
-  const widths = rows[0]!.map((_, i) =>
+  const widths = (rows[0] ?? []).map((_, i) =>
     Math.max(...rows.map((row) => row[i]?.length ?? 0)),
   );
   return rows
     .map((row) =>
       row
-        .map((v, i) => (i ? v.padStart(widths[i]!) : v.padEnd(widths[i]!)))
+        .map((v, i) =>
+          i ? v.padStart(widths[i] ?? 0) : v.padEnd(widths[i] ?? 0),
+        )
         .join("  "),
     )
     .join("\n");
@@ -70,7 +72,7 @@ export function statistics(run: Snapshot) {
           table([
             ["Model", "In", "Read", "Write", "Out", "Reason"],
             ...models.map(([key, { raw, prices }]) => [
-              key.split("/").at(-1)! + (prices.fallback ? "*" : ""),
+              (key.split("/").at(-1) ?? key) + (prices.fallback ? "*" : ""),
               ...[
                 raw.input,
                 raw.cache.read,

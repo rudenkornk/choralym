@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,13 +55,13 @@ nodes:
   };
 }
 
-test("serialize follow-ups even after a failed reply and isolate one-shot consultants", async (t) => {
+void test("serialize follow-ups even after a failed reply and isolate one-shot consultants", async (t) => {
   let busy = false;
   const { start, archived, files } = fixture(
     t,
     async (id, text, signal, _, task) => {
       if (task?.consult) {
-        const { send } = task.consult;
+        const send = task.consult.send.bind(task.consult);
         assert.throws(() => send("author", "Self", signal!), /denied/);
         const first = send("editor", "First", signal!);
         const next = send("editor", "Next", signal!);
@@ -79,21 +80,21 @@ test("serialize follow-ups even after a failed reply and isolate one-shot consul
     },
   );
   const result = await start();
-  assert.equal(result?.status, "success", JSON.stringify(result));
-  assert.deepEqual(files.read(result!.id)?.sessions, { editor: "editor-2" });
+  assert.equal(result.status, "success", JSON.stringify(result));
+  assert.deepEqual(files.read(result.id)?.sessions, { editor: "editor-2" });
   assert.deepEqual(archived, ["critic-3", "critic-4", "author-1"]);
   assert.deepEqual(
-    [...conversations(result!).keys()],
+    [...conversations(result).keys()],
     ["author-1", "editor-2", "critic-3", "critic-4"],
   );
-  assert.match(result!.history[0]!.consultations![0]!.error!, /unavailable/);
+  assert.match(result.history[0]!.consultations![0]!.error!, /unavailable/);
   assert.deepEqual(
-    result!.history.map((v) => v.node),
+    result.history.map((v) => v.node),
     ["draft"],
   );
 });
 
-test("recover unfinished consultations without interrupting completed sessions", async (t) => {
+void test("recover unfinished consultations without interrupting completed sessions", async (t) => {
   const { start, reopen, files } = fixture(
     t,
     async (_, _text, signal, _policy, task) => {
@@ -104,7 +105,7 @@ test("recover unfinished consultations without interrupting completed sessions",
     },
   );
   const saved = await start();
-  const run = files.read(saved!.id)!;
+  const run = files.read(saved.id)!;
   delete run.outcome;
   run.pending = "Interrupted";
   delete run.history![0]!.consultations![1]!.reply;
@@ -131,17 +132,17 @@ test("recover unfinished consultations without interrupting completed sessions",
   assert.equal(restored.get("critic-3"), "critic");
   assert.deepEqual(stopped.sort(), ["author-1", "critic-3"]);
   assert.deepEqual(archived.sort(), stopped);
-  assert.equal(result!.history[0]!.consultations![1]!.error, "Interrupted");
+  assert.equal(result.history[0]!.consultations![1]!.error, "Interrupted");
 });
 
 for (const action of ["cancel", "pause", "shutdown"] as const)
-  test(`${action} interrupts the active consultation and discards queued questions`, async (t) => {
-    const started = Promise.withResolvers<void>();
+  void test(`${action} interrupts the active consultation and discards queued questions`, async (t) => {
+    const started: PromiseWithResolvers<void> = Promise.withResolvers();
     const { driver, start, files } = fixture(
       t,
       async (_, _text, signal, _policy, task) => {
         if (task?.consult) {
-          const { send } = task.consult;
+          const send = task.consult.send.bind(task.consult);
           await Promise.all([
             send("editor", "First", signal!),
             send("editor", "Next", signal!),
@@ -149,9 +150,10 @@ for (const action of ["cancel", "pause", "shutdown"] as const)
           return "Unexpected reply";
         }
         started.resolve();
-        return new Promise<string>((_, reject) => {
-          signal!.addEventListener("abort", () => reject(signal!.reason));
-        });
+        assert.ok(signal);
+        await once(signal, "abort");
+        signal.throwIfAborted();
+        return assert.fail("Expected interrupted consultation");
       },
     );
     const running = start();
@@ -170,7 +172,7 @@ for (const action of ["cancel", "pause", "shutdown"] as const)
       result.status,
       { cancel: "cancelled", pause: "paused", shutdown: "interrupted" }[action],
     );
-    assert.deepEqual(files.read(result!.id)?.history?.[0]?.consultations, [
+    assert.deepEqual(files.read(result.id)?.history?.[0]?.consultations, [
       {
         agent: "editor",
         message: "First",

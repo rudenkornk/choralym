@@ -169,10 +169,10 @@ project/
 
 Only `workflow.yaml` is required. The directory name is the workflow name.
 
-| Scope            | Discovery                                                                                                                                                      |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `local:release`  | Search `.opencode/choralym/workflows/release/` from the current OpenCode directory up to and including the OpenCode project root. The nearest definition wins. |
-| `global:release` | Look under `$XDG_CONFIG_HOME/opencode/choralym/workflows/release/`, normally `~/.config/opencode/choralym/workflows/release/`.                                 |
+| Scope            | Discovery                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `local:release`  | Search `.opencode/choralym/workflows/release/` from the current directory up to the project root, inclusive. The nearest definition wins. |
+| `global:release` | Look under `$XDG_CONFIG_HOME/opencode/choralym/workflows/release/`, normally `~/.config/opencode/choralym/workflows/release/`.            |
 
 **Working directory** means the directory where you start a run, even if the definition lives in a parent directory.
 **Workflow directory** means the selected definition directory. Prompt and schema paths are relative to it.
@@ -681,11 +681,11 @@ The plugin runs the command in the launch directory with one extra argument: the
 Read a single JSON object from stdin. Every request includes `version: 1`, `root`, `run_id`, `state_dir` and `name`.
 `state_dir` is a private directory for this run's driver files. Write only the result to stdout. Report failures on stderr and exit nonzero.
 
-| Operation       | Additional request fields                                                           | Result                                                                                        |
-| --------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `publish`       | `path` and any saved `data`. The first call uses `name: "$root"` and `path: root`.  | Nonempty JSON object describing a committed revision, for example `{"commit":"<full hash>"}`. |
-| `get_or_create` | The original `base` revision. On reopen, also the saved `path` and optional `data`. | `{"path":"/canonical/project/directory"}` with optional JSON `data`.                          |
-| `remove`        | The saved `path` and optional `data`.                                               | Exit successfully when the owned checkout is gone. No output required.                        |
+| Operation       | Additional request fields                                                      | Result                                                                 |
+| --------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `publish`       | `path` and saved `data`. The first call uses `name: "$root"` and `path: root`. | Nonempty revision object such as `{"commit":"<full hash>"}`.           |
+| `get_or_create` | `base` plus the saved `path` and optional `data` on reopen.                    | `{"path":"/canonical/project/directory"}` with optional JSON `data`.   |
+| `remove`        | The saved `path` and optional `data`.                                          | Exit successfully when the owned checkout is gone. No output required. |
 
 Keep the revision object stable for an unchanged commit. The engine compares it as JSON data and passes it through to consumers.
 `get_or_create` must reopen an existing checkout without resetting it, remount if necessary and return the same handle.
@@ -1381,18 +1381,19 @@ For a complete example with a deny-by-default preset, see the reader and writer 
 
 ### Source map
 
-| Responsibility                          | Files                                                                                                                                                |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Discovery, schema and graph checks      | [definition.ts](src/definition.ts), [types.ts](src/types.ts), [graph.ts](src/graph.ts)                                                               |
-| Transitions, scheduling and checkpoints | [engine.ts](src/engine.ts), [runner.ts](src/runner.ts), [store.ts](src/store.ts)                                                                     |
-| Accounting and budget suspension        | [usage.ts](src/usage.ts), [meter.ts](src/meter.ts), [budget.ts](src/budget.ts), [statistics.ts](src/statistics.ts)                                   |
-| Data, templates and scripts             | [artifacts.ts](src/artifacts.ts), [context.ts](src/context.ts), [actions.ts](src/actions.ts)                                                         |
-| Worktree lifecycle and Git driver       | [worktrees.ts](src/worktrees.ts), [git.mjs](src/git.mjs)                                                                                             |
-| Assignments and conversations           | [agent.ts](src/agent.ts), [sessions.ts](src/sessions.ts), [reply.ts](src/reply.ts), [consult.ts](src/consult.ts), [delegation.ts](src/delegation.ts) |
-| Role and model resolution               | [roles.ts](src/roles.ts), [registry.ts](src/registry.ts), [provider.ts](src/provider.ts)                                                             |
-| Permissions and instructions            | [permissions.ts](src/permissions.ts), [instructions.ts](src/instructions.ts)                                                                         |
-| Server and protocol                     | [index.ts](src/index.ts), [rpc.ts](src/rpc.ts)                                                                                                       |
-| Terminal                                | [tui.ts](src/tui.ts), [view.tsx](src/view.tsx), [navigation.ts](src/navigation.ts), [approval.ts](src/approval.ts)                                   |
+| Responsibility                          | Files                                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Discovery, schema and graph checks      | [definition.ts](src/definition.ts), [types.ts](src/types.ts), [graph.ts](src/graph.ts)                             |
+| Transitions, scheduling and checkpoints | [engine.ts](src/engine.ts), [runner.ts](src/runner.ts), [store.ts](src/store.ts)                                   |
+| Accounting and budget suspension        | [usage.ts](src/usage.ts), [meter.ts](src/meter.ts), [budget.ts](src/budget.ts), [statistics.ts](src/statistics.ts) |
+| Data, templates and scripts             | [artifacts.ts](src/artifacts.ts), [context.ts](src/context.ts), [actions.ts](src/actions.ts)                       |
+| Worktree lifecycle and Git driver       | [worktrees.ts](src/worktrees.ts), [git.mjs](src/git.mjs)                                                           |
+| Assignments and conversations           | [agent.ts](src/agent.ts), [sessions.ts](src/sessions.ts), [reply.ts](src/reply.ts)                                 |
+| Consultation and delegation             | [consult.ts](src/consult.ts), [delegation.ts](src/delegation.ts)                                                   |
+| Role and model resolution               | [roles.ts](src/roles.ts), [registry.ts](src/registry.ts), [provider.ts](src/provider.ts)                           |
+| Permissions and instructions            | [permissions.ts](src/permissions.ts), [instructions.ts](src/instructions.ts)                                       |
+| Server and protocol                     | [index.ts](src/index.ts), [rpc.ts](src/rpc.ts)                                                                     |
+| Terminal                                | [tui.ts](src/tui.ts), [view.tsx](src/view.tsx), [navigation.ts](src/navigation.ts), [approval.ts](src/approval.ts) |
 
 ### Tests
 

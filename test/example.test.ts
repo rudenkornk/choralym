@@ -25,7 +25,7 @@ const defaults = globalSettings.parse({
   },
 });
 
-test("resume the selected global script in the original cwd after a local installation", async (t) => {
+void test("resume the selected global script in the original cwd after a local installation", async (t) => {
   const base = mkdtempSync(join(tmpdir(), "scoped workflow-"));
   t.after(() => rmSync(base, { recursive: true }));
   const cwd = join(base, "project");
@@ -56,7 +56,7 @@ nodes:
     action: "start",
     workflow: load(),
   });
-  assert.ok(gate?.status === "waiting");
+  assert.ok(gate.status === "waiting");
   assert.equal(gate.name, "global:demo");
   install(join(cwd, ".opencode/choralym/workflows/demo"), "local");
   assert.equal(load().name, "local:demo");
@@ -66,12 +66,12 @@ nodes:
     revision: gate.revision,
     answer: { choice: "yes" },
   });
-  assert.ok(result?.status === "success");
+  assert.ok(result.status === "success");
   assert.equal(result.name, "global:demo");
   assert.equal(result.message, `global:${cwd}`);
 });
 
-test("save the exact revised note despite a client restart", async (t) => {
+void test("save the exact revised note despite a client restart", async (t) => {
   const base = mkdtempSync(join(tmpdir(), "note-"));
   t.after(() => rmSync(base, { recursive: true }));
   const open = () => runner(root, {} as Sessions, base);
@@ -79,7 +79,7 @@ test("save the exact revised note despite a client restart", async (t) => {
     action: "start",
     workflow: loadWorkflow(examples, "note"),
   });
-  assert.ok(request?.status === "waiting");
+  assert.ok(request.status === "waiting");
   assert.equal(request.discussion, null);
   const initial = await open().execute({
     action: "answer",
@@ -87,7 +87,7 @@ test("save the exact revised note despite a client restart", async (t) => {
     revision: request.revision,
     answer: { choice: "write", text: "first" },
   });
-  assert.ok(initial?.status === "waiting");
+  assert.ok(initial.status === "waiting");
   assert.equal(initial.message, "# Note\n\nfirst\n");
   const feedback = "A 🦊 and ${node.visit}.\n".repeat(1000);
   const revision = await open().execute({
@@ -96,7 +96,7 @@ test("save the exact revised note despite a client restart", async (t) => {
     revision: initial.revision,
     answer: { choice: "revise", text: feedback },
   });
-  assert.ok(revision?.status === "waiting");
+  assert.ok(revision.status === "waiting");
   assert.equal(revision.message, `# Note\n\n${feedback}\n`);
   const result = await open().execute({
     action: "answer",
@@ -104,11 +104,11 @@ test("save the exact revised note despite a client restart", async (t) => {
     revision: revision.revision,
     answer: { choice: "save" },
   });
-  assert.ok(result?.status === "success");
+  assert.ok(result.status === "success");
   assert.equal(readFileSync(result.published.note!, "utf8"), revision.message);
 });
 
-test("resolve pending decisions by session across runs, pauses and restarts", async (t) => {
+void test("resolve pending decisions by session across runs, pauses and restarts", async (t) => {
   const base = mkdtempSync(join(tmpdir(), "discussions-"));
   t.after(() => rmSync(base, { recursive: true }));
   let count = 0;
@@ -158,7 +158,7 @@ test("resolve pending decisions by session across runs, pauses and restarts", as
   assert.equal(reopened.pending("writer-2")?.revision, second.revision);
 });
 
-test("route script, reviewer and human corrections back to the same writer", async (t) => {
+void test("route script, reviewer and human corrections back to the same writer", async (t) => {
   const base = mkdtempSync(join(tmpdir(), "headline-"));
   t.after(() => rmSync(base, { recursive: true }));
   const expected: [string, string, string, string][] = [
@@ -197,7 +197,7 @@ test("route script, reviewer and human corrections back to the same writer", asy
     action: "start",
     workflow: loadWorkflow(examples, "headline", defaults),
   });
-  assert.ok(request?.status === "waiting");
+  assert.ok(request.status === "waiting");
   assert.equal(request.discussion?.sessionID, "writer-1");
   const gate = await open().execute({
     action: "answer",
@@ -205,7 +205,7 @@ test("route script, reviewer and human corrections back to the same writer", asy
     revision: request.revision,
     answer: { choice: "submit", text: "Trains arrive" },
   });
-  assert.ok(gate?.status === "waiting");
+  assert.ok(gate.status === "waiting");
   const form = { id: approvalPrefix(gate) + "first", sessionID: "writer-1" };
   const approval = { ...form, answer: { choice: form.id + ":approve" } };
   assert.equal(decision(gate, { ...approval, id: "frm_unrelated" }), undefined);
@@ -243,7 +243,7 @@ test("route script, reviewer and human corrections back to the same writer", asy
     revision: gate.revision,
     answer: revision,
   });
-  assert.ok(revised?.status === "waiting");
+  assert.ok(revised.status === "waiting");
   assert.equal(decision(revised, approval), undefined);
   assert.deepEqual(newTabs(gate, revised), []);
   const id = approvalPrefix(revised) + "second";
@@ -259,7 +259,7 @@ test("route script, reviewer and human corrections back to the same writer", asy
     revision: revised.revision,
     answer: submit,
   });
-  assert.ok(approved?.status === "success");
+  assert.ok(approved.status === "success");
   assert.equal(
     readFileSync(approved.published.headline!, "utf8"),
     "New trains arrive",
@@ -284,7 +284,7 @@ test("route script, reviewer and human corrections back to the same writer", asy
   assert.equal(expected.length, 0);
 });
 
-test("preserve logical sender across processor and repair invalid artifacts in one visit", async (t) => {
+void test("preserve logical sender across processor and repair invalid artifacts in one visit", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "pipeline-"));
   t.after(() => rmSync(dir, { recursive: true }));
   mkdirSync(join(dir, "agents"));
@@ -340,13 +340,13 @@ processors:
     action: "start",
     workflow: loadWorkflow(new Map([["local:test", dir]]), "test"),
   });
-  assert.ok(result?.status === "success", JSON.stringify(result));
+  assert.ok(result.status === "success", JSON.stringify(result));
   assert.equal(readFileSync(result.published.text!, "utf8"), "Done");
   assert.equal(result.history.length, 3);
   assert.equal(result.history[0]?.warnings?.length, 1);
 });
 
-test("nested processors preserve the pipeline, response bindings and logical origin", async (t) => {
+void test("nested processors preserve the pipeline, response bindings and logical origin", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "through-"));
   t.after(() => rmSync(dir, { recursive: true }));
   writeFileSync(
@@ -399,13 +399,13 @@ nodes:
     action: "start",
     workflow: loadWorkflow(new Map([["local:test", dir]]), "test"),
   });
-  assert.ok(result?.status === "success", JSON.stringify(result));
+  assert.ok(result.status === "success", JSON.stringify(result));
   assert.equal(result.message, "producer/verify");
   assert.deepEqual(
     readFileSync(join(dir, "calls"), "utf8")
       .trim()
       .split("\n")
-      .map((l) => JSON.parse(l)),
+      .map((l) => JSON.parse(l) as unknown),
     [
       ["producer", null, null, null],
       ["verify", null, "producer", "submit"],
@@ -416,5 +416,5 @@ nodes:
   );
   const delivered = result.history.at(-1)?.dialogue;
   assert.equal(delivered?.sender.node, "producer");
-  assert.equal(delivered?.transformedBy?.[0]?.node, "transform");
+  assert.equal(delivered.transformedBy?.[0]?.node, "transform");
 });

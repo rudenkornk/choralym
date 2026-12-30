@@ -9,7 +9,7 @@ import {
   type Policy,
 } from "../src/permissions.ts";
 
-test("append overrides and start fresh on preset selection", () => {
+void test("append overrides and start fresh on preset selection", () => {
   const resolve = resolver(
     {
       inspect: { rules: [{ action: "*", resource: "*", effect: "deny" }] },
@@ -36,7 +36,7 @@ test("append overrides and start fresh on preset selection", () => {
   );
 });
 
-test("ordered whole-value wildcards, bare shell commands and resource exceptions", () => {
+void test("ordered whole-value wildcards, bare shell commands and resource exceptions", () => {
   const policy: Policy = [
     { action: "*", resource: "*", effect: "deny" },
     { action: "shell", resource: "git status *", effect: "ask" },
@@ -56,7 +56,7 @@ test("ordered whole-value wildcards, bare shell commands and resource exceptions
   assert.equal(decision(policy, "nixos_search"), "deny");
 });
 
-test("reject legacy rules, unknown effects, preset chains and question overrides", () => {
+void test("reject legacy rules, unknown effects, preset chains and question overrides", () => {
   assert.throws(() => permissions.parse({ tools: { read: true } }));
   assert.throws(() =>
     rules.parse([{ action: "question", resource: "*", effect: "allow" }]),

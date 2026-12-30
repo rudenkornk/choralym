@@ -210,11 +210,13 @@ export async function sessions(ctx: Context, run: Snapshot, name?: string) {
   const entries = [...conversations(run)].filter(
     ([, agent]) => !name || agent === name,
   );
-  if (!entries.length)
-    return ctx.ui.toast.show({ message: "No sessions yet." });
+  if (!entries.length) {
+    ctx.ui.toast.show({ message: "No sessions yet." });
+    return;
+  }
   const sessionID =
     entries.length === 1
-      ? entries[0]![0]
+      ? entries[0]?.[0]
       : await ctx.ui.dialog.select({
           title: `${runLabel(run)} · Sessions`,
           options: entries.map(([value, agent], i) => ({

@@ -1,4 +1,4 @@
-import { lookup } from "./lookup.ts";
+import { defined, lookup } from "./lookup.ts";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { render, sender } from "./context.ts";
@@ -38,7 +38,7 @@ function instructions(n: Agent, s: State, area: Area) {
     if (d.storage === "workspace") return !d.path;
     return (
       d.storage === "inline" &&
-      (n.outputs?.includes(k) ||
+      (n.outputs?.includes(k) === true ||
         routes.some((route) => route.outputs?.includes(k)))
     );
   });
@@ -90,7 +90,7 @@ export async function runAgent(
     (await sessions.create({ ...role, scope: s.workflow.scope }));
   if (role.persistent) pool[n.agent] = id;
   visit.sessionID = id;
-  const consult = n.consult?.length
+  const consult = n.consult.length
     ? consultations(
         n,
         s,
@@ -156,7 +156,9 @@ export async function runAgent(
           );
         if (marker && !block) throw Error("Malformed workflow trailer");
         const result = {
-          ...metadata.parse(block ? JSON.parse(block[1]!) : {}),
+          ...metadata.parse(
+            block ? JSON.parse(defined(block[1], "trailer body")) : {},
+          ),
           message: body,
         };
         select(n, result);
@@ -173,7 +175,7 @@ export async function runAgent(
         if (visit.warnings.length > n.retries) throw e;
         const metadataOnly = !parsed && !!body.trim();
         visit.repair = {
-          prompt: `Workflow validation failed: ${e}\n${metadataOnly ? "The response body is saved. Return ONLY the corrected workflow trailer. Do not use tools." : "Correct the invalid outputs and return the complete result. Do not repeat completed work."}`,
+          prompt: `Workflow validation failed: ${String(e)}\n${metadataOnly ? "The response body is saved. Return ONLY the corrected workflow trailer. Do not use tools." : "Correct the invalid outputs and return the complete result. Do not repeat completed work."}`,
           body: metadataOnly ? body : undefined,
         };
       }

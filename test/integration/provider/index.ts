@@ -10,13 +10,12 @@ export default Plugin.define({
     };
     await ctx.provider.transform((editor) =>
       editor.add({
-        info: {
-          ...Provider.Info.empty(providerID),
+        info: Object.assign({}, Provider.Info.empty(providerID), {
           name: "Fixture",
-          activation: "enabled",
+          activation: "enabled" as const,
           package: "@opencode/ai/providers/openai-compatible",
           settings: { baseURL: process.env.FIXTURE_ENDPOINT },
-        },
+        }),
         models: [model],
       }),
     );

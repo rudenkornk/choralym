@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runAgent, type AgentState } from "../src/agent.ts";
 
-test("repair only the invalid result and keep each role's history separate", async () => {
+void test("repair only the invalid result and keep each role's history separate", async () => {
   const role = {
     name: "writer",
     globalInstructions: false,

@@ -43,7 +43,7 @@ export function editPolicy(
       if (
         !outputs.some((e) =>
           e.type === "directory"
-            ? contains(e.path!, join(area.link, path))
+            ? e.path && contains(e.path, join(area.link, path))
             : e.path === join(area.link, path),
         )
       )
@@ -84,7 +84,7 @@ export function workspaceGuard(
   required: string[],
 ) {
   const entries = Object.entries(specs).flatMap(([key, spec]) => {
-    const path = spec.path || bindings[key]?.path;
+    const path = spec.path === "" ? bindings[key]?.path : spec.path;
     return spec.storage === "workspace" && path
       ? [{ key, path: join(root, path) }]
       : [];
@@ -112,7 +112,7 @@ export function workspaceGuard(
       const stat = lstatSync(path, { throwIfNoEntry: false });
       return stat ? digest(path, stat.isDirectory(), paths) : null;
     } catch (error) {
-      throw new IntegrityError(`${path}: ${error}`);
+      throw new IntegrityError(`${path}: ${String(error)}`);
     }
   }
   function capture(): Baseline {

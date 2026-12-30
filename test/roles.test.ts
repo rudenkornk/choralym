@@ -53,7 +53,7 @@ function fixture(t: TestContext) {
   };
 }
 
-test("native agents require no plugin entry; settings replace rather than merge", (t) => {
+void test("native agents require no plugin entry; settings replace rather than merge", (t) => {
   const { resolve } = fixture(t);
   const { agents, scope } = resolve(["reader", "writer"]);
   assert.equal(agents.reader!.model.id, "native");
@@ -74,7 +74,7 @@ test("native agents require no plugin entry; settings replace rather than merge"
   );
 });
 
-test("bundled Markdown shadows native identity and global settings, and pins prompts and native rules", (t) => {
+void test("bundled Markdown shadows native identity and global settings, and pins prompts and native rules", (t) => {
   const { put, resolve } = fixture(t);
   put(
     "team/review",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compile } from "../src/graph.ts";
 
-test("track implicit worktree publication across branches, gates and processors", () => {
+void test("track implicit worktree publication across branches, gates and processors", () => {
   const flow = `start: choose
 artifacts: { dev: worktree, other: {type: worktree} }
 processors:
@@ -41,7 +41,7 @@ nodes:
   );
 });
 
-test("check conditional producers on every path through joins and cycles", () => {
+void test("check conditional producers on every path through joins and cycles", () => {
   const flow = `start: check
 artifacts: { report: markdown }
 nodes:
@@ -88,7 +88,7 @@ nodes:
     /workflow.yaml:5:.*workspace/,
   );
 });
-test("lower processors per edge, with outputs available only after normal completion", () => {
+void test("lower processors per edge, with outputs available only after normal completion", () => {
   const flow = `start: send
 artifacts: { receipt: json }
 processors:
@@ -114,7 +114,7 @@ nodes:
   );
 });
 
-test("reject missing and unexpected messages across branches and loops", () => {
+void test("reject missing and unexpected messages across branches and loops", () => {
   const flow = `start: choose
 nodes:
   choose:
@@ -152,7 +152,7 @@ nodes:
   );
 });
 
-test("validate each processor application after binding and reject recursive expansion", () => {
+void test("validate each processor application after binding and reject recursive expansion", () => {
   const flow = `start: write
 processors:
   outer:

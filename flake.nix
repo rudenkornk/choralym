@@ -37,6 +37,20 @@
           ps.mdformat-gfm
         ]))
       ];
+      lintTools = with pkgs; [
+        nodejs
+        gitMinimal
+        findutils
+        jq
+        actionlint
+        deadnix
+        statix
+        gitleaks
+        typos
+        shellcheck
+        markdownlint-cli2
+        yamllint
+      ];
       integration =
         pkgs.runCommand "choralym-integration"
           {
@@ -68,6 +82,7 @@
       checks.${system} = { inherit choralym integration; };
       apps.${system} = {
         format = app "format" formatTools (builtins.readFile ./nix/format.sh);
+        lint = app "lint" lintTools (linkModules + builtins.readFile ./nix/lint.sh);
         test = app "test" [ pkgs.nodejs pkgs.gitMinimal ] ''
           ${linkModules}
           exec node --test "$@" test/*.test.ts
@@ -78,7 +93,7 @@
         '';
       };
       devShells.${system}.default = pkgs.mkShell {
-        packages = integrationTools ++ formatTools ++ [ pkgs.util-linux ];
+        packages = integrationTools ++ formatTools ++ lintTools ++ [ pkgs.util-linux ];
         shellHook = linkModules;
       };
     };

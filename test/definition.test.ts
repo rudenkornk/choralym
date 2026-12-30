@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadSettings, loadWorkflow, workflows } from "../src/definition.ts";
 
-test("read global defaults only from the config home, with path diagnostics", (t) => {
+void test("read global defaults only from the config home, with path diagnostics", (t) => {
   const config = mkdtempSync(join(tmpdir(), "workflow-settings-"));
   t.after(() => rmSync(config, { recursive: true }));
   const file = join(config, "opencode/choralym.yaml");
@@ -70,7 +70,7 @@ worktree_drivers:
   assert.equal(first.model.variant, "low");
 });
 
-test("resolve scoped names within the project and prefer the nearest local definition", (t) => {
+void test("resolve scoped names within the project and prefer the nearest local definition", (t) => {
   const root = mkdtempSync(join(tmpdir(), "discovery-"));
   t.after(() => rmSync(root, { recursive: true }));
   const config = join(root, "config");
@@ -112,7 +112,7 @@ test("resolve scoped names within the project and prefer the nearest local defin
   assert.equal(loadWorkflow(catalog, "global:review").name, "global:review");
 });
 
-test("prepare separate repository workflows with pinned prompts and models", (t) => {
+void test("prepare separate repository workflows with pinned prompts and models", (t) => {
   const root = mkdtempSync(join(tmpdir(), "definitions-"));
   t.after(() => rmSync(root, { recursive: true }));
   const discover = () => workflows(root, root, join(root, "config"));

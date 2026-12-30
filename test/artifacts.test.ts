@@ -16,7 +16,7 @@ import { repository } from "../src/artifacts.ts";
 import { artifact, validators } from "../src/types.ts";
 import { execFileSync } from "node:child_process";
 
-test("seal managed trees, restore writable output copies and detect tampering", async (t) => {
+void test("seal managed trees, restore writable output copies and detect tampering", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "sealed-"));
   t.after(() => {
     execFileSync("chmod", ["-R", "u+w", root]);
@@ -61,7 +61,7 @@ test("seal managed trees, restore writable output copies and detect tampering", 
   );
 });
 
-test("publish validated versions through a stable working directory and pin schemas", async (t) => {
+void test("publish validated versions through a stable working directory and pin schemas", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "artifacts-"));
   t.after(() => rmSync(root, { recursive: true }));
   const artifacts = {
@@ -88,7 +88,7 @@ test("publish validated versions through a stable working directory and pin sche
     root,
     join(root, "state"),
     artifacts,
-    await validators(JSON.parse(JSON.stringify(flow))),
+    await validators(JSON.parse(JSON.stringify(flow)) as typeof flow),
   );
   const initial = await store.initialize();
   const contract = { outputs: ["plan", "count"] };

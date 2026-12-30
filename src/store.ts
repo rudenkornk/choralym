@@ -84,7 +84,7 @@ export function store(
     if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(id)) return;
     const file = path(id);
     if (!existsSync(file)) return;
-    const run: Run = JSON.parse(readFileSync(file, "utf8"));
+    const run = JSON.parse(readFileSync(file, "utf8")) as Run;
     if (run.id !== id) throw Error(`Mismatched workflow checkpoint: ${id}`);
     return run;
   }
@@ -131,7 +131,8 @@ export function store(
             : error,
         ),
       );
-      lock.listen(`\0choralym-${process.getuid!()}-${runID ?? key}`, resolve);
+      if (!process.getuid) throw Error("Workflow locks require Linux");
+      lock.listen(`\0choralym-${process.getuid()}-${runID ?? key}`, resolve);
     });
     try {
       return await work();
