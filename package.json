@@ -1,6 +1,6 @@
 {
   "name": "choralym",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Workflow orchestration for OpenCode agents, scripts and human decisions",
   "license": "MIT",
   "repository": {
