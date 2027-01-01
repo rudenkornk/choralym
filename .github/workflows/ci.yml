@@ -3,14 +3,17 @@ name: Choralym
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  workflow_call:
+    outputs:
+      npm-artifact:
+        description: Tested npm archive ID for a release
+        value: ${{ jobs.test.outputs.npm-artifact }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -35,7 +38,36 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      npm-artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - run: nix flake check --print-build-logs
+      - name: Select release
+        id: release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            previous=$(git show "$BEFORE:package.json" | jq -er .version)
+            current=$(jq -er .version package.json)
+            if [[ "$previous" == "$current" ]]; then exit 0; fi
+            if ! printf '%s\n' "$previous" "$current" | sort -VC; then
+              echo "::error::Version decreased from $previous to $current"
+              exit 1
+            fi
+          fi
+          install -m 644 "$(nix build .#npm --no-link --print-out-paths)" choralym.tgz
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        if: steps.release.outputs.publish == 'true'
+        with:
+          name: npm-${{ github.run_attempt }}
+          path: choralym.tgz
+          if-no-files-found: error

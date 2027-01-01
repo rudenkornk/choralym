@@ -1,4 +1,4 @@
-# ![Choralym](docs/assets/choralym.webp)
+# ![Choralym](https://raw.githubusercontent.com/rudenkornk/choralym/main/docs/assets/choralym.webp)
 
 Choralym is an OpenCode plugin for running scripts, agent assignments and human decisions in sequence.
 Define the steps and their possible outcomes in `workflow.yaml`.
@@ -32,6 +32,21 @@ The server saves progress so you can close the terminal, come back to a decision
 
 ### Installation
 
+Add the npm package to `~/.config/opencode/opencode.jsonc`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["choralym"],
+}
+```
+
+To pin a release, use `choralym@0.1.0` instead of `choralym`.
+Open OpenCode in your project and run `/choralym list` to check that the command is available.
+The [first workflow](#your-first-workflow) works without global settings.
+
+#### Install from a local checkout
+
 The flake targets `x86_64-linux` and tests the plugin with OpenCode 2.4.1.
 To try a local checkout, run `nix build` in the repository root.
 Add the absolute path of the resulting plugin directory to `~/.config/opencode/opencode.jsonc`:
@@ -42,9 +57,6 @@ Add the absolute path of the resulting plugin directory to `~/.config/opencode/o
   "plugins": ["/absolute/path/to/choralym/result"],
 }
 ```
-
-Open OpenCode in your project and run `/choralym list` to check that the command is available.
-The [first workflow](#your-first-workflow) works without global settings.
 
 #### Install with Home Manager
 
@@ -1427,10 +1439,47 @@ To update dependencies, unlink the generated symlink, run `npm install --package
 | `nix run .#test`              | Run offline tests against the checkout.                                                                      |
 | `nix run .#integration`       | Exercise the checkout in an isolated OpenCode terminal.                                                      |
 | `nix build`                   | Build the runtime plugin and run its offline tests.                                                          |
-| `nix flake check`             | Validate the flake and run both suites against the Nix build.                                                |
+| `nix build .#npm`             | Build the npm tarball. `result` points to the archive.                                                       |
+| `nix flake check`             | Validate the flake, test the Nix build and exercise the installed npm tarball in OpenCode.                   |
 
-[GitHub Actions](.github/workflows/ci.yml) runs `format`, `lint` and `test` independently on pull requests and pushes to `main`.
-The `test` job runs `nix flake check`. None of the three jobs requires model credentials.
+[GitHub Actions](.github/workflows/ci.yml) runs `format`, `lint` and `test` independently on pull requests to `main`.
+The [Publish workflow](.github/workflows/publish.yml) calls the same checks on pushes to `main`.
+The `test` job runs `nix flake check`, including an offline npm installation in a clean consumer project.
+None of the checks requires model credentials.
+
+### Publish to npm
+
+The committed `package.json` sets the version for both npm and Nix. Use stable `0.x.y` versions.
+To release a fix, run `nix develop -c npm version patch --no-git-tag-version` from a clean checkout.
+Use `minor` instead of `patch` for a feature or breaking change.
+Review and commit both `package.json` and `package-lock.json`, then merge the change into `main`.
+
+On a push to `main`, CI compares the version before and after the entire push.
+An unchanged version skips publication. A decrease fails the check.
+When the version increases and all checks pass, the publishing job downloads the tested tarball and publishes it with npm provenance.
+Only that job can request a GitHub OIDC token.
+
+For a transient failure, rerun the failed job for the original commit.
+If the artifact has expired, **Actions → Publish → Run workflow** on `main` checks and publishes the current version even without a bump.
+Use this only for an unpublished version. npm versions are immutable.
+
+#### One-time registry setup
+
+1. In GitHub, create the `npm` environment and restrict deployments to the `main` branch.
+
+1. For the first release, sign in to npm with two-factor authentication and check out the reviewed `main` commit.
+   Run `nix flake check`, then publish the same archive from the repository root:
+
+   ```bash
+   archive=$(nix build .#npm --no-link --print-out-paths)
+   npm publish "$archive" --ignore-scripts --access public
+   ```
+
+1. When you are ready for the next release, open **Settings → Trusted publishing** for `choralym` on npmjs.com.
+   Add GitHub Actions with owner `rudenkornk`, repository `choralym`, workflow filename `publish.yml` and environment `npm`.
+   Allow direct `npm publish`. The first successful CI publish must occur within two days of creating the trust configuration.
+
+1. After verifying [trusted publishing](https://docs.npmjs.com/trusted-publishers/), select **Require two-factor authentication and disallow tokens** for package publishing.
 
 ### Source map
 
