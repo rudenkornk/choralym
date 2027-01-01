@@ -26,6 +26,7 @@
         tmux
         opencode
       ];
+      npm = pkgs.callPackage ./nix/npm.nix { inherit integrationTools; };
       formatTools = with pkgs; [
         gitMinimal
         findutils
@@ -78,8 +79,12 @@
       packages.${system} = {
         inherit choralym;
         default = choralym;
+        npm = npm.tarball;
       };
-      checks.${system} = { inherit choralym integration; };
+      checks.${system} = {
+        inherit choralym integration;
+        npm = npm.check;
+      };
       apps.${system} = {
         format = app "format" formatTools (builtins.readFile ./nix/format.sh);
         lint = app "lint" lintTools (linkModules + builtins.readFile ./nix/lint.sh);
