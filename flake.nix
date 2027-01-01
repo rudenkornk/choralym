@@ -98,7 +98,14 @@
         '';
       };
       devShells.${system}.default = pkgs.mkShell {
-        packages = integrationTools ++ formatTools ++ lintTools ++ [ pkgs.util-linux ];
+        packages =
+          integrationTools
+          ++ formatTools
+          ++ lintTools
+          ++ [
+            pkgs.bashInteractive
+            pkgs.util-linux
+          ];
         shellHook = linkModules;
       };
     };

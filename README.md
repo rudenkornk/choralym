@@ -1428,6 +1428,7 @@ For a complete example with a deny-by-default preset, see the reader and writer 
 ## Development
 
 Run `nix develop` in the checkout, or run `direnv allow` once to load the shell through [`.envrc`](.envrc).
+The development shell includes interactive Bash so command-line editing works under direnv.
 The shell links `node_modules` to the dependencies that Nix builds from `package-lock.json`. The link points to a read-only directory.
 To update dependencies, unlink the generated symlink, run `npm install --package-lock-only --ignore-scripts` with the desired package arguments inside the shell, then re-enter it.
 
